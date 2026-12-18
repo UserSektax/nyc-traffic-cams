@@ -1,0 +1,27 @@
+[
+ {
+  "id": "311a7ce2-4648-45f7-8b69-32709361adb7",
+  "file": "1ave-96st-red.jpg",
+  "color": "red"
+ },
+ {
+  "id": "311a7ce2-4648-45f7-8b69-32709361adb7",
+  "file": "1ave-96st-green.jpg",
+  "color": "green"
+ },
+ {
+  "id": "f2b94b32-fc41-42b6-935d-8330374ca05a",
+  "file": "1ave-110st-green.jpg",
+  "color": "green"
+ },
+ {
+  "id": "f2b94b32-fc41-42b6-935d-8330374ca05a",
+  "file": "1ave-110st-yellow.jpg",
+  "color": "yellow"
+ },
+ {
+  "id": "f2b94b32-fc41-42b6-935d-8330374ca05a",
+  "file": "1ave-110st-red.jpg",
+  "color": "red"
+ }
+]
