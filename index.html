@@ -109,7 +109,8 @@ body.map-mode footer{display:none}
 footer{padding:20px calc(16px + var(--sr)) calc(32px + var(--sb)) calc(16px + var(--sl));color:var(--mute);font-size:13px;border-top:1px solid var(--line)}
 footer p{margin:0 0 6px;max-width:80ch}
 
-dialog{padding:var(--st) var(--sr) var(--sb) var(--sl);border:1px solid var(--ink);border-radius:0;background:var(--bg) linear-gradient(var(--ink) var(--st),transparent var(--st)) no-repeat;color:var(--ink);width:min(1100px,100vw);max-width:100vw;max-height:100dvh;overflow:auto}
+dialog{padding:0 var(--sr) var(--sb) var(--sl);border:1px solid var(--ink);border-radius:0;background:var(--bg);color:var(--ink);width:min(1100px,100vw);max-width:100vw;max-height:calc(100dvh - var(--st));overflow:auto}
+dialog:modal{top:var(--st)} /* never under the phone status bar (home-screen app): it stays over the header's charcoal strip */
 dialog::backdrop{background:rgb(59 56 48/.7)}
 .vhead{display:flex;align-items:center;gap:10px;padding:10px 8px 10px 14px;border-bottom:1px solid var(--line)}
 #vname{margin:0;flex:1;font-size:clamp(18px,2.4vw,24px);line-height:1.2}
@@ -174,6 +175,7 @@ dialog.stream #vyt{display:inline}
 /* phone turned sideways: pictures fill the screen; a stream keeps a slim bar above the video (nothing may sit on it) */
 @media (orientation:landscape) and (max-height:500px){
   dialog{width:100vw;height:100dvh;max-height:100dvh;border-radius:0;padding:0;overflow:hidden}
+  dialog:modal{top:0}
   dialog:not(.stream) .vhead,dialog:not(.stream) .vfoot,dialog:not(.stream) #vreplay{display:none}
   dialog:not(.stream) #vstage{width:100%;height:100dvh;max-height:none;aspect-ratio:auto}
   dialog:not(.stream) #vland{display:block;position:absolute;inset:0;pointer-events:none}

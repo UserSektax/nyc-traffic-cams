@@ -125,8 +125,7 @@ run(async () => {
   const firstId = await t.evaluate(() => window.NYC_CAMERAS.cameras[0].id);
   await t.evaluate(id => { location.hash = '#cam-' + id; }, firstId);
   await t.waitForFunction(() => document.querySelector('#viewer').open);
-  check((await css(t, '#viewer', 'backgroundImage')).includes(INK) && await css(t, '#viewer', 'backgroundColor') === BG,
-    'the viewer is parchment with a charcoal strip behind the phone status bar');
+  check(await css(t, '#viewer', 'backgroundColor') === BG, 'the viewer is parchment');
   check(await css(t, '#vstage', 'backgroundColor') === 'rgb(0, 0, 0)', 'the photo sits on black');
   check(await t.$eval('#vstage', e => e.classList.contains('scan')) && await css(t, '#vstage', 'animationName', '::after') !== 'none',
     'opening a camera runs the scan line');
@@ -149,6 +148,18 @@ run(async () => {
   await rm.evaluate(id => { location.hash = '#cam-' + id; }, firstId);
   await rm.waitForFunction(() => document.querySelector('#viewer').open);
   check(await css(rm, '#vstage', 'animationName', '::after') === 'none', 'no scan line for people who turn off motion');
+
+  // Home-screen app on iPhone: the status bar's white text covers the top 47px. Chromium has no safe areas, so set the inset by hand.
+  for (const height of [844, 520]) {
+    const hs = await newPage({ width: 390, height });
+    await hs.evaluate(() => document.documentElement.style.setProperty('--st', '47px'));
+    await hs.evaluate(id => { location.hash = '#cam-' + id; }, firstId);
+    await hs.waitForFunction(() => document.querySelector('#viewer').open);
+    await hs.waitForTimeout(300);
+    const v = await hs.$eval('#viewer', d => ({ top: Math.round(d.getBoundingClientRect().top), pad: getComputedStyle(d).paddingTop, band: getComputedStyle(d).backgroundImage }));
+    check(v.top >= 47 && v.pad === '0px' && v.band === 'none',
+      `home-screen app, ${height}px tall: the viewer stays below the status bar, with no dark band (${JSON.stringify(v)})`);
+  }
 
   // --- map ---
   // Pixels of one colour (each channel within 12) drawn on the map's pin canvas: how many, and their bounding box.

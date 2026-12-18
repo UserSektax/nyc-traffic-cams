@@ -47,7 +47,9 @@ capital labels. It replaces the current dark subway-sign look across the whole a
 - **Map:** Esri light-gray tiles tinted to parchment; square charcoal pins, red pins for streams;
   "you" stays a blue dot; route line in red; parchment tooltips.
 - **Phone status bar:** the home-screen app keeps its translucent status bar, so the strip behind
-  it (the top safe area of the header and the viewer) is charcoal and its white text stays readable.
+  it (the header's top safe area) is charcoal and its white text stays readable. The viewer never
+  goes under the status bar (changed in final review: a charcoal strip there showed as a dark band
+  whenever the viewer sat mid-screen).
   `theme-color` and the manifest colours become parchment.
 
 ## Left to the builder
