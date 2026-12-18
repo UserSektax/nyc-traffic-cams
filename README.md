@@ -50,3 +50,14 @@ Then open http://localhost:8000. The server fetches the current camera list from
 - The map uses [Leaflet](https://leafletjs.com) 1.9.4, loaded from unpkg only when you open the map. Map tiles come from Esri's Dark Gray Canvas. The map needs internet; the grid only needs NYC DOT.
 
 The images are low-resolution stills (352×240) that update about every 2 seconds. They are not video.
+
+## Tests
+
+Browser tests drive real Chromium with [Playwright](https://playwright.dev) against the live NYC DOT feed, so they need internet:
+
+```sh
+node tests/app.test.js "file://$PWD/index.html"      # desktop: grid, search, viewer, Saved, map
+node tests/iphone.test.js "file://$PWD/index.html"   # iPhone 13 layout, home-screen tags, swipe
+```
+
+Pass `http://localhost:8000/` (with `server.py` running) or the live site's address instead of the `file://` path to test those. Set `SHOTS=/some/folder` to also save screenshots.
