@@ -1,6 +1,6 @@
 # NYC traffic cams
 
-Watch New York City's ~980 public NYC DOT traffic cameras live, in your browser.
+Watch New York City's ~980 public NYC DOT traffic cameras live, in your browser. Parchment-and-charcoal theme: framed camera tiles, square map pins, and a scan line when a camera opens (off when your device asks for reduced motion).
 
 **Open it:** https://usersektax.github.io/nyc-traffic-cams/
 
@@ -74,6 +74,7 @@ node tests/streams.test.js "file://$PWD/index.html"  # live video streams (YouTu
 node tests/replay.test.js "file://$PWD/index.html"   # replay the last minute (fake clock)
 node tests/tour.test.js "file://$PWD/index.html"     # auto tour (fake clock)
 node tests/share.test.js "file://$PWD/index.html"    # share links (clipboard and share sheet recorded)
+node tests/theme.test.js "file://$PWD/index.html"    # theme: colours, readable text everywhere, square pins, scan line
 python3 -m unittest -q tests/update_test.py           # refreshing cameras.js safely
 ```
 
