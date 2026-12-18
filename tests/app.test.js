@@ -135,7 +135,7 @@ run(async () => {
 
   // Live grid refresh
   await page.click('#setBtn');
-  const note = 'Live uses about 60 MB an hour for each camera on screen. The big viewer uses about 60 MB an hour.';
+  const note = 'Live uses about 60 MB an hour for each camera on screen. The big viewer uses about 60 MB an hour. Video streams use about 1 GB an hour while open.';
   check((await page.textContent('#datanote')).trim() === note, 'settings show how much data Live uses');
   await page.selectOption('#rate', '1');
   const firstId = await page.locator('#grid .tile').first().getAttribute('data-id');

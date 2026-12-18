@@ -14,6 +14,8 @@ In the big viewer, swipe the picture left or right to change cameras. **Near me*
 
 - **Grid**: a wall of live cameras with their names on the pictures (edge to edge on phones). Only the ones on screen refresh: every 5 s to 1 min, or **Live** every second. Live uses about 60 MB an hour for each camera on screen.
 - **Viewer**: tap any camera for a big view that checks for a new picture every second. NYC DOT posts one about every 2 seconds, and the viewer uses about 60 MB an hour. Opening a camera or swiping to the next one shows its latest picture instantly (the viewer loads the cameras on either side ahead of time). Swipe, or use ← →, to flip through cameras, and Esc to close. It also has an "Open in Google Maps" link, and a full-screen button on browsers that allow it.
+- **Streams**: seven official live video streams from EarthCam's YouTube channel: Times Square (two views), Herald Square, the Brooklyn Bridge, the Statue of Liberty, the 9/11 Memorial, and Manhattan from Lincoln Harbor in Weehawken, NJ. They sit in the grid with a red **VIDEO** tag (find them all under **Streams** in Search). The grid shows YouTube's preview picture, which updates every few minutes; the video plays when you open one, muted until you tap for sound. Video uses about 1 GB an hour while open. Streams play from the hosted site or `server.py`, not from a double-clicked `index.html` (YouTube needs a web address).
+- **New Jersey**: 511NJ doesn't offer its cameras to other apps, so Search has a **New Jersey cameras ↗** link that opens 511NJ's own map.
 - **Route**: tap **Route** in the viewer to plan a drive from where you are to that camera.
   - It shows the distance, the drive time without traffic, and every camera within about a block of the way, in driving order. Flip through them in the viewer to see the traffic yourself, or tap **Show on map** to see the route line.
   - **Drive in Apple Maps** opens turn-by-turn directions with live traffic.
@@ -45,6 +47,7 @@ Then open http://localhost:8000. The server fetches the current camera list from
 |------|------------|
 | `index.html` | The whole app: page, styles and script. No build step. |
 | `cameras.js` | Saved copy of NYC DOT's camera list (id, name, borough, coordinates). |
+| `streams.js` | The live video streams (YouTube video id, name, location). If EarthCam restarts a stream, its new id goes here. |
 | `server.py` | Optional local server that serves the app plus a live `/api/cameras`. Python standard library only. |
 | `manifest.webmanifest`, `apple-touch-icon.png`, `icon-*.png` | Home-screen icon and app settings for phones. |
 
@@ -52,6 +55,7 @@ Then open http://localhost:8000. The server fetches the current camera list from
 
 - Camera list and images: NYC DOT's public traffic camera service, `https://webcams.nyctmc.org/api/cameras` and `…/api/cameras/<id>/image`. These are the same feeds NYC DOT publishes at webcams.nyctmc.org.
 - Routes: the free OSRM demo server (`router.project-osrm.org`), only when you tap Route.
+- Live video: [EarthCam](https://www.youtube.com/@EarthCam) on YouTube, played with YouTube's embedded player (privacy-enhanced mode, youtube-nocookie.com).
 - The map uses [Leaflet](https://leafletjs.com) 1.9.4, loaded from unpkg only when you open the map. Map tiles come from Esri's Dark Gray Canvas. The map needs internet; the grid only needs NYC DOT.
 
 The images are low-resolution stills (352×240) that update about every 2 seconds. They are not video.
@@ -64,6 +68,7 @@ Browser tests drive real Chromium with [Playwright](https://playwright.dev) agai
 node tests/app.test.js "file://$PWD/index.html"      # desktop: grid, search, viewer, Saved, map
 node tests/iphone.test.js "file://$PWD/index.html"   # iPhone 13 layout, home-screen tags, swipe
 node tests/route.test.js "file://$PWD/index.html"    # route to a camera (also needs the OSRM service)
+node tests/streams.test.js "file://$PWD/index.html"  # live video streams (YouTube's player is stubbed)
 ```
 
 Pass `http://localhost:8000/` (with `server.py` running) or the live site's address instead of the `file://` path to test those. Set `SHOTS=/some/folder` to also save screenshots.

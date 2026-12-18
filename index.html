@@ -69,6 +69,7 @@ a.tool{color:var(--ink);text-decoration:none}
 .note{position:absolute;inset:8px auto auto 8px;padding:2px 8px;border-radius:4px;background:rgb(0 0 0/.75);color:var(--mute);font-size:13px}
 .shot.ok .note{display:none}
 .shot.off .note{display:block;color:#fff;background:var(--red)}
+.tag{position:absolute;top:8px;right:8px;padding:2px 7px;border-radius:4px;background:var(--red);color:#fff;font-size:12px;font-weight:700;letter-spacing:.04em}
 .meta{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:8px;padding:30px 0 2px 10px;background:linear-gradient(transparent,rgb(0 0 0/.85));pointer-events:none}
 .name{flex:1;font-size:15px;line-height:1.3;font-weight:600;color:#fff;text-shadow:0 1px 2px #000;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dist{color:#ddd;font-size:13px;flex:none;text-shadow:0 1px 2px #000}
@@ -106,6 +107,14 @@ dialog::backdrop{background:rgb(0 0 0/.82)}
 .live{display:inline-block;width:9px;height:9px;border-radius:50%;background:#2ecc71;margin-right:6px;vertical-align:1px}
 .live.off{background:var(--red)}
 #vstage:fullscreen{max-height:none;width:100%;height:100%;aspect-ratio:auto}
+#vstage > iframe,#vplayer{position:absolute;inset:0;width:100%;height:100%;border:0}
+/* streams: YouTube's player allows nothing on top of it, so the arrows move to the footer */
+dialog.stream #vstage{aspect-ratio:16/9}
+dialog.stream #vprev,dialog.stream #vnext{display:none}
+#vprev2,#vnext2,#vyt{display:none}
+dialog.stream #vprev2,dialog.stream #vnext2{display:inline-block}
+dialog.stream #vyt{display:inline}
+#njlink{align-self:center;padding:10px 4px;color:var(--ink);font-size:15px}
 
 @media (max-width:700px){
   header{padding:calc(8px + var(--st)) calc(12px + var(--sr)) 8px calc(12px + var(--sl))}
@@ -142,6 +151,7 @@ dialog::backdrop{background:rgb(0 0 0/.82)}
     <input id="q" type="search" placeholder="Search a street, e.g. Broadway 42" autocomplete="off" aria-label="Search cameras">
     <div id="chips" class="chips" role="group" aria-label="Filter by borough"></div>
     <button type="button" id="near" aria-pressed="false">Nearest first</button>
+    <a id="njlink" href="https://511nj.org/" target="_blank" rel="noopener">New Jersey cameras ↗</a>
   </div>
   <div id="setPanel" class="panel" hidden>
     <label for="rate">Refresh
@@ -161,7 +171,7 @@ dialog::backdrop{background:rgb(0 0 0/.82)}
         <option value="l">Large</option>
       </select>
     </label>
-    <p id="datanote">Live uses about 60 MB an hour for each camera on screen. The big viewer uses about 60 MB an hour.</p>
+    <p id="datanote">Live uses about 60 MB an hour for each camera on screen. The big viewer uses about 60 MB an hour. Video streams use about 1 GB an hour while open.</p>
   </div>
   <p id="filterline" hidden><span id="filtertext"></span><button type="button" id="clear">Clear</button></p>
   <div id="routebar" hidden>
@@ -182,7 +192,7 @@ dialog::backdrop{background:rgb(0 0 0/.82)}
 </main>
 
 <footer>
-  <p>Live images from the public NYC DOT traffic camera network (webcams.nyctmc.org). Snapshots update about every 2 seconds; only cameras on screen are refreshed.</p>
+  <p>Live images from the public NYC DOT traffic camera network (webcams.nyctmc.org). Snapshots update about every 2 seconds; only cameras on screen are refreshed. Live video streams by EarthCam on YouTube.</p>
   <p id="source"></p>
   <p>In the viewer, swipe the picture or press ← → to switch cameras. Esc closes.</p>
 </footer>
@@ -202,13 +212,17 @@ dialog::backdrop{background:rgb(0 0 0/.82)}
     <button type="button" id="vnext" class="nav" aria-label="Next camera">›</button>
   </div>
   <div class="vfoot">
+    <button type="button" id="vprev2" class="icon" aria-label="Previous">‹</button>
+    <button type="button" id="vnext2" class="icon" aria-label="Next">›</button>
     <span id="vstatus"></span>
+    <a id="vyt" href="#" target="_blank" rel="noopener">Watch on YouTube</a>
     <a id="vmaplink" href="#" target="_blank" rel="noopener">Open in Google Maps</a>
     <p id="vmsg" role="status"></p>
   </div>
 </dialog>
 
 <script src="cameras.js"></script>
+<script src="streams.js"></script>
 <script>
 {
 const BOROUGHS = {
@@ -218,6 +232,8 @@ const BOROUGHS = {
   Bronx: ['BX', '#00933c'],
   'Staten Island': ['SI', '#ff6319'],
 };
+const OTHER_AREAS = {'New Jersey': ['NJ', '#5a6470']}; // streams outside the five boroughs; no chip
+const PREVIEW_MS = 300000; // YouTube updates a live stream's preview picture about every 5 minutes
 const imageUrl = id => `https://webcams.nyctmc.org/api/cameras/${encodeURIComponent(id)}/image`;
 const VIEWER_MS = 1000; // NYC posts a new picture about every 2 s; checking every 1 s shows it sooner
 const LEAFLET = {
@@ -227,7 +243,8 @@ const LEAFLET = {
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
-const boro = area => BOROUGHS[area] || ['•', '#555'];
+const boro = area => BOROUGHS[area] || OTHER_AREAS[area] || ['•', '#555'];
+const isStream = c => c?.kind === 'stream';
 
 // ---- saved settings (one browser only) ----
 const saved = (() => { try { return JSON.parse(localStorage.getItem('nyc-cams')) || {}; } catch { return {}; } })();
@@ -271,10 +288,13 @@ async function loadCameras() {
     cams = b && Array.isArray(b.cameras) ? b.cameras : [];
     source = b ? `Camera list: saved ${b.saved}.` : 'Camera list missing: keep cameras.js next to index.html.';
   }
-  state.cams = cams
-    .filter(c => c && c.id && c.name && Number.isFinite(+c.lat) && Number.isFinite(+c.lng))
-    .map(c => ({id: String(c.id), name: String(c.name), area: String(c.area || ''), lat: +c.lat, lng: +c.lng,
-      key: words(`${c.name} ${c.area || ''}`).join(' ')}))
+  const ok = c => c && c.id && c.name && Number.isFinite(+c.lat) && Number.isFinite(+c.lng);
+  const item = c => ({id: String(c.id), name: String(c.name), area: String(c.area || ''), lat: +c.lat, lng: +c.lng,
+    key: words(`${c.name} ${c.area || ''}`).join(' ')});
+  const s = window.NYC_STREAMS;
+  const streams = (s && Array.isArray(s.streams) ? s.streams : []).filter(c => ok(c) && c.video)
+    .map(c => ({...item(c), kind: 'stream', video: String(c.video), key: words(`${c.name} ${c.area || ''} stream video earthcam`).join(' ')}));
+  state.cams = [...cams.filter(ok).map(item), ...streams]
     .sort((a, b) => a.name.localeCompare(b.name, 'en', {numeric: true, sensitivity: 'base'}));
   state.byId = new Map(state.cams.map(c => [c.id, c]));
   $('#source').textContent = source;
@@ -290,7 +310,7 @@ function compute() {
   const q = words(state.q);
   const f = state.filter;
   const list = state.cams.filter(c =>
-    (f === 'all' || (f === 'fav' ? state.fav.has(c.id) : c.area === f)) &&
+    (f === 'all' || (f === 'fav' ? state.fav.has(c.id) : f === 'streams' ? isStream(c) : c.area === f && !isStream(c))) &&
     q.every(w => c.key.split(' ').some(k => k.startsWith(w))));
   for (const c of state.cams) c.dist = state.here ? miles(state.here, c) : null;
   if (state.route) { state.list = state.route.cams; return; } // a route shows its own cameras, in driving order
@@ -306,10 +326,12 @@ function refresh() {
 
 function renderChips() {
   const counts = {};
-  for (const c of state.cams) counts[c.area] = (counts[c.area] || 0) + 1;
+  let streams = 0;
+  for (const c of state.cams) if (isStream(c)) streams++; else counts[c.area] = (counts[c.area] || 0) + 1;
   const chips = [['all', '<span>All</span>', 'plain'],
     ...Object.entries(BOROUGHS).map(([name, [abbr, color]]) =>
       [name, `<span class="bullet" style="background:${color}">${abbr}</span><span>${esc(name)}</span> <small>${counts[name] || 0}</small>`, '']),
+    ['streams', `<span class="bullet" style="background:var(--red)">▶</span><span>Streams</span> <small>${streams}</small>`, ''],
   ];
   $('#chips').innerHTML = chips.map(([id, html, cls]) =>
     `<button type="button" class="${cls}" data-filter="${esc(id)}" aria-pressed="${state.filter === id}">${html}</button>`).join('');
@@ -321,6 +343,7 @@ function renderChips() {
 function renderFilterLine() {
   const parts = [];
   if (BOROUGHS[state.filter]) parts.push(state.filter);
+  if (state.filter === 'streams') parts.push('Streams');
   if (state.q.trim()) parts.push(`“${state.q.trim()}”`);
   if (state.here) parts.push('nearest first');
   $('#filterline').hidden = !parts.length || !!state.route;
@@ -352,8 +375,16 @@ function frame(holder, id, done) {
   };
   img.onload = () => finish(true);
   img.onerror = () => finish(false);
-  img.src = `${imageUrl(id)}?t=${Date.now()}`;
+  img.src = pictureUrl(id);
 }
+// cameras: NYC's latest picture; streams: YouTube's preview, which only changes every few minutes
+function pictureUrl(id) {
+  const c = state.byId.get(id);
+  return isStream(c) ? `https://i.ytimg.com/vi/${encodeURIComponent(c.video)}/hqdefault_live.jpg?t=${Math.floor(Date.now() / PREVIEW_MS)}`
+    : `${imageUrl(id)}?t=${Date.now()}`;
+}
+// how often a tile refreshes: the Refresh setting for cameras, every 5 minutes for streams (0 = paused)
+const tileEvery = tile => !state.rate ? 0 : tile.hasAttribute('data-stream') ? PREVIEW_MS : state.rate * 1000;
 
 // ---- grid ----
 const visible = new Set();
@@ -363,7 +394,7 @@ const watcher = new IntersectionObserver(entries => {
     if (!e.isIntersecting) { visible.delete(tile); continue; }
     visible.add(tile);
     const age = Date.now() - (tile._t || 0);
-    if (!tile._t || (state.rate && age > state.rate * 1000)) refreshTile(tile);
+    if (!tile._t || (tileEvery(tile) && age > tileEvery(tile))) refreshTile(tile);
   }
 }, {rootMargin: '300px 0px'});
 
@@ -380,8 +411,8 @@ function refreshTile(tile) {
 function tileHtml(c) {
   const [abbr, color] = boro(c.area);
   const fav = state.fav.has(c.id);
-  return `<article class="tile" data-id="${esc(c.id)}">
-<button type="button" class="shot" data-act="open" aria-label="Watch ${esc(c.name)}"><span class="note">Loading…</span></button>
+  return `<article class="tile" data-id="${esc(c.id)}"${isStream(c) ? ' data-stream' : ''}>
+<button type="button" class="shot" data-act="open" aria-label="Watch ${esc(c.name)}"><span class="note">Loading…</span>${isStream(c) ? '<span class="tag">VIDEO</span>' : ''}</button>
 <div class="meta"><span class="bullet" style="background:${color}" title="${esc(c.area)}">${abbr}</span><span class="name" title="${esc(c.name)}">${esc(c.name)}</span>${c.dist != null ? `<span class="dist">${c.dist < 10 ? c.dist.toFixed(1) : Math.round(c.dist)} mi</span>` : ''}<button type="button" class="star" data-act="fav" aria-pressed="${fav}" aria-label="Save ${esc(c.name)}">★</button></div>
 </article>`;
 }
@@ -405,7 +436,7 @@ function schedule() {
 }
 function tick() {
   if (document.hidden || state.open || state.view !== 'grid') return;
-  const tiles = [...visible];
+  const tiles = [...visible].filter(t => !t.hasAttribute('data-stream') || Date.now() - (t._t || 0) >= PREVIEW_MS);
   const gap = Math.min(80, (state.rate * 1000) / Math.max(tiles.length, 1) / 2); // spread requests out
   tiles.forEach((tile, i) => setTimeout(() => tile.isConnected && refreshTile(tile), i * gap));
 }
@@ -422,7 +453,7 @@ function remember(id, img) {
   while (nearby.size > 6) nearby.delete(nearby.keys().next().value);
 }
 function preload(id) {
-  if (nearby.get(id)?._t > Date.now() - 10000) return; // fresh enough already
+  if (isStream(state.byId.get(id)) || nearby.get(id)?._t > Date.now() - 10000) return; // streams, or fresh enough already
   const img = new Image();
   img.onload = () => { img._t = Date.now(); remember(id, img); };
   img.src = `${imageUrl(id)}?t=${Date.now()}`;
@@ -443,6 +474,44 @@ function clearStage() {
   stage.querySelectorAll(':scope > img, :scope > canvas.ph').forEach(e => e.remove());
 }
 
+// ---- streams: YouTube's player, loaded the first time a stream opens ----
+let ytLoading = null, player = null, playing = null;
+function loadYouTube() {
+  if (window.YT?.Player) return Promise.resolve();
+  return ytLoading ||= new Promise((resolve, reject) => {
+    const fail = () => { clearTimeout(wait); ytLoading = null; js.remove(); reject(new Error('YouTube’s player didn’t load')); };
+    const wait = setTimeout(fail, 10000);
+    const before = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => { clearTimeout(wait); before?.(); resolve(); };
+    const js = Object.assign(document.createElement('script'), {src: 'https://www.youtube.com/iframe_api', onerror: fail});
+    document.head.append(js);
+  });
+}
+function streamNote(text) {
+  const note = stage.querySelector('.note');
+  note.textContent = text;
+  note.hidden = false;
+}
+function stopStream() {
+  try { player?.destroy(); } catch {}
+  player = null;
+  stage.querySelectorAll(':scope > iframe, #vplayer').forEach(e => e.remove());
+}
+function playStream(c) {
+  playing = c.id;
+  loadYouTube().then(() => {
+    if (playing !== c.id) return; // the viewer moved on while the player loaded
+    const holder = Object.assign(document.createElement('div'), {id: 'vplayer'});
+    stage.prepend(holder);
+    stage.querySelector('.note').hidden = true; // nothing may sit on top of the player
+    player = new YT.Player(holder, {
+      videoId: c.video, host: 'https://www.youtube-nocookie.com', width: '100%', height: '100%',
+      playerVars: {autoplay: 1, mute: 1, playsinline: 1, rel: 0},
+      events: {onError: () => { if (playing === c.id) { stopStream(); streamNote('This stream is offline.'); } }},
+    });
+  }, () => { if (playing === c.id) streamNote('Couldn’t load the video player.'); });
+}
+
 function openViewer(id) {
   const c = state.byId.get(id);
   if (!c) return;
@@ -457,14 +526,25 @@ function openViewer(id) {
   $('#vstar').setAttribute('aria-pressed', state.fav.has(c.id));
   $('#vmaplink').href = `https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lng}`;
   clearStage();
+  stopStream();
+  playing = null;
+  clearInterval(vtimer);
+  const stream = isStream(c);
+  dlg.classList.toggle('stream', stream);
   const note = stage.querySelector('.note');
   note.textContent = 'Loading…';
-  note.hidden = showLatest(c.id);
-  $('#vstatus').textContent = 'Connecting…';
   $('#vmsg').textContent = '';
-  viewerFrame();
-  clearInterval(vtimer);
-  vtimer = setInterval(viewerFrame, VIEWER_MS);
+  if (stream) {
+    note.hidden = false;
+    $('#vstatus').textContent = 'Live video · EarthCam on YouTube';
+    $('#vyt').href = `https://www.youtube.com/watch?v=${encodeURIComponent(c.video)}`;
+    playStream(c);
+  } else {
+    note.hidden = showLatest(c.id);
+    $('#vstatus').textContent = 'Connecting…';
+    viewerFrame();
+    vtimer = setInterval(viewerFrame, VIEWER_MS);
+  }
   if (!dlg.open) dlg.showModal();
   history.replaceState(null, '', `#cam-${c.id}`);
   const list = state.list.length ? state.list : state.cams;
@@ -473,7 +553,7 @@ function openViewer(id) {
 }
 
 function viewerFrame() {
-  if (document.hidden || !state.open) return;
+  if (document.hidden || !state.open || isStream(state.open)) return;
   const id = state.open.id;
   frame(stage, id, ok => {
     if (state.open?.id !== id) return;
@@ -499,6 +579,9 @@ dlg.addEventListener('close', () => {
   clearInterval(vtimer);
   state.open = null;
   clearStage();
+  stopStream();
+  playing = null;
+  dlg.classList.remove('stream');
   history.replaceState(null, '', location.pathname + location.search);
   if (listChanged) { listChanged = false; refresh(); }
   tick();
@@ -511,14 +594,21 @@ dlg.addEventListener('keydown', e => {
 $('#vclose').addEventListener('click', () => dlg.close());
 $('#vprev').addEventListener('click', () => step(-1));
 $('#vnext').addEventListener('click', () => step(1));
-let touch = null;
-stage.addEventListener('touchstart', e => { const t = e.changedTouches[0]; touch = {x: t.clientX, y: t.clientY}; }, {passive: true});
-stage.addEventListener('touchend', e => {
-  if (!touch) return;
-  const t = e.changedTouches[0], dx = t.clientX - touch.x, dy = t.clientY - touch.y;
-  touch = null;
-  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1);
-}, {passive: true});
+$('#vprev2').addEventListener('click', () => step(-1));
+$('#vnext2').addEventListener('click', () => step(1));
+// swipe left or right to change camera: on the picture, and on the footer (a stream's video takes its own touches)
+function swipeable(el) {
+  let touch = null;
+  el.addEventListener('touchstart', e => { const t = e.changedTouches[0]; touch = {x: t.clientX, y: t.clientY}; }, {passive: true});
+  el.addEventListener('touchend', e => {
+    if (!touch) return;
+    const t = e.changedTouches[0], dx = t.clientX - touch.x, dy = t.clientY - touch.y;
+    touch = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1);
+  }, {passive: true});
+}
+swipeable(stage);
+swipeable($('.vfoot'));
 $('#vstar').addEventListener('click', () => state.open && toggleFav(state.open.id));
 $('#vfull').hidden = !(document.fullscreenEnabled || document.webkitFullscreenEnabled);
 $('#vfull').addEventListener('click', () => {
@@ -571,7 +661,8 @@ function drawMarkers() {
   if (!map) return;
   markers.clearLayers();
   for (const c of state.list) {
-    L.circleMarker([c.lat, c.lng], {radius: 7, weight: 1.5, color: '#fff', fillColor: boro(c.area)[1], fillOpacity: 1})
+    L.circleMarker([c.lat, c.lng], isStream(c) ? {radius: 9, weight: 3, color: '#ee352e', fillColor: '#fff', fillOpacity: 1}
+      : {radius: 7, weight: 1.5, color: '#fff', fillColor: boro(c.area)[1], fillOpacity: 1})
       .bindTooltip(esc(c.name), {direction: 'top', offset: [0, -6]})
       .on('click', () => openViewer(c.id))
       .addTo(markers);
@@ -649,7 +740,7 @@ async function startRoute(cam) {
     let cams;
     try {
       plan = await planRoute(from, cam);
-      cams = camsAlongRoute(plan.coords, state.cams).filter(c => c.id !== cam.id).concat(cam); // destination last
+      cams = camsAlongRoute(plan.coords, state.cams.filter(c => !isStream(c))).filter(c => c.id !== cam.id).concat(cam); // destination last
     } catch { say('Couldn’t plan a route right now.'); return; }
     state.route = {to: cam, from, ...plan, cams, fitted: false};
     say('');
