@@ -101,7 +101,7 @@ dialog::backdrop{background:rgb(0 0 0/.82)}
 .nav:hover{background:rgb(0 0 0/.8)}
 #vprev{left:8px}#vnext{right:8px}
 .vfoot{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:10px 14px 14px;color:var(--mute);font-size:14px}
-#vstatus{flex:1}
+#vstatus{order:-1;flex-basis:100%} /* its own line; arrows, actions and links share the next */
 .vacts{display:flex;flex-wrap:wrap;gap:8px}
 #vtour[aria-pressed=true]{border-color:var(--yellow);color:var(--yellow)}
 #vmsg{flex-basis:100%;margin:0;color:var(--yellow)}
@@ -138,6 +138,20 @@ dialog.stream #vyt{display:inline}
   #grid{padding:0 var(--sr) var(--sb) var(--sl);gap:2px}
   .tile{border-radius:0}
   dialog{border-radius:0;width:100vw}
+}
+#vland{display:none}
+/* phone turned sideways: pictures fill the screen; a stream keeps a slim bar above the video (nothing may sit on it) */
+@media (orientation:landscape) and (max-height:500px){
+  dialog{width:100vw;height:100dvh;max-height:100dvh;border-radius:0;padding:0;overflow:hidden}
+  dialog:not(.stream) .vhead,dialog:not(.stream) .vfoot,dialog:not(.stream) #vreplay{display:none}
+  dialog:not(.stream) #vstage{width:100%;height:100dvh;max-height:none;aspect-ratio:auto}
+  dialog:not(.stream) #vland{display:block;position:absolute;inset:0;pointer-events:none}
+  #vlname{position:absolute;left:0;right:0;bottom:0;padding:30px calc(16px + var(--sr)) calc(8px + var(--sb)) calc(16px + var(--sl));background:linear-gradient(transparent,rgb(0 0 0/.8));font-size:17px;font-weight:600;color:#fff;text-shadow:0 1px 2px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #vlclose{position:absolute;top:calc(8px + var(--st));right:calc(8px + var(--sr));width:44px;height:44px;border:0;border-radius:50%;background:rgb(0 0 0/.6);color:#fff;font-size:18px;pointer-events:auto}
+  dialog.stream[open]{display:flex;flex-direction:column;padding:0 var(--sr) 0 var(--sl)}
+  dialog.stream .vhead{padding:4px 8px 4px 14px}
+  dialog.stream .vfoot,dialog.stream #vreplay{display:none}
+  dialog.stream #vstage{flex:1;min-height:0;width:100%;max-height:none;aspect-ratio:auto}
 }
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
@@ -215,6 +229,7 @@ dialog.stream #vyt{display:inline}
     <span class="note">Loading…</span>
     <button type="button" id="vprev" class="nav" aria-label="Previous camera">‹</button>
     <button type="button" id="vnext" class="nav" aria-label="Next camera">›</button>
+    <div id="vland"><span id="vlname"></span><button type="button" id="vlclose" aria-label="Close">✕</button></div>
   </div>
   <div id="vreplay" hidden>
     <label for="vscrub">Replay</label>
@@ -590,6 +605,7 @@ function openViewer(id) {
   $('#vbullet').style.background = color;
   $('#vbullet').title = c.area;
   $('#vname').textContent = c.name;
+  $('#vlname').textContent = c.name;
   $('#vstar').setAttribute('aria-pressed', state.fav.has(c.id));
   $('#vmaplink').href = `https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lng}`;
   clearStage();
@@ -691,6 +707,7 @@ dlg.addEventListener('keydown', e => {
   if (e.key === 'ArrowRight') { e.preventDefault(); userStep(1); }
 });
 $('#vclose').addEventListener('click', () => dlg.close());
+$('#vlclose').addEventListener('click', () => dlg.close());
 $('#vprev').addEventListener('click', () => userStep(-1));
 $('#vnext').addEventListener('click', () => userStep(1));
 $('#vprev2').addEventListener('click', () => userStep(-1));
@@ -708,6 +725,7 @@ function swipeable(el) {
 }
 swipeable(stage);
 swipeable($('.vfoot'));
+swipeable($('.vhead')); // a sideways stream shows only the bar and the video
 $('#vstar').addEventListener('click', () => state.open && toggleFav(state.open.id));
 $('#vfull').hidden = !(document.fullscreenEnabled || document.webkitFullscreenEnabled);
 $('#vfull').addEventListener('click', () => {

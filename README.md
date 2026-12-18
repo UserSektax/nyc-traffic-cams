@@ -10,7 +10,7 @@ Watch New York City's ~980 public NYC DOT traffic cameras live, in your browser.
 2. Tap **Share** (the square with the arrow), then **Add to Home Screen**, then **Add**.
 3. Open **NYC Cams** from your home screen. It runs full screen, like an app.
 
-In the big viewer, swipe the picture left or right to change cameras. **Near me** asks for your location the first time you tap it.
+In the big viewer, swipe the picture left or right to change cameras. Turn the phone sideways and the picture fills the screen, with the name along the bottom and a ✕ to close. **Near me** asks for your location the first time you tap it.
 
 - **Grid**: a wall of live cameras with their names on the pictures (edge to edge on phones). Only the ones on screen refresh: every 5 s to 1 min, or **Live** every second. Live uses about 60 MB an hour for each camera on screen.
 - **Viewer**: tap any camera for a big view that checks for a new picture every second. NYC DOT posts one about every 2 seconds, and the viewer uses about 60 MB an hour. Opening a camera or swiping to the next one shows its latest picture instantly (the viewer loads the cameras on either side ahead of time). Drag the **Replay** slider under the picture to look back over the last minute of the camera you're watching (it records from when you open it), and tap **Live** to come back. Swipe, or use ← →, to flip through cameras, and Esc to close. **▶ Tour** flips to the next camera every 10 seconds by itself, through whatever list you're looking at (Saved, a route, a borough, a search), and keeps the screen awake while it runs. It also has an "Open in Google Maps" link, and a full-screen button on browsers that allow it.
