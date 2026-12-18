@@ -13,6 +13,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://webcams.nyctmc.org">
 <style>
 :root{--st:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);color-scheme:dark;--bg:#0d0e10;--panel:#17191d;--field:#1d2025;--line:#30343b;--ink:#f4f4f2;--mute:#a3a7ae;--yellow:#fccc0a;--red:#ee352e;--tile:260px}
 body[data-size=s]{--tile:180px}body[data-size=l]{--tile:400px}
@@ -342,7 +343,11 @@ function frame(holder, id, done) {
   const finish = ok => {
     if (holder._pending !== id) return; // a newer request or another camera took over
     holder._pending = null;
-    if (ok) { const old = holder.querySelector('img'); old ? old.replaceWith(img) : holder.prepend(img); }
+    if (ok) {
+      img._t = Date.now();
+      const old = holder.querySelector(':scope > img, :scope > canvas.ph'); // one picture element at a time
+      old ? old.replaceWith(img) : holder.prepend(img);
+    }
     done(ok);
   };
   img.onload = () => finish(true);
@@ -409,9 +414,40 @@ function tick() {
 const dlg = $('#viewer'), stage = $('#vstage');
 let vtimer = null, listChanged = false;
 
+// Recent pictures of cameras near the open one, so opening or swiping shows something at once.
+const nearby = new Map(); // id -> loaded Image, oldest first, at most 6
+function remember(id, img) {
+  nearby.delete(id);
+  nearby.set(id, img);
+  while (nearby.size > 6) nearby.delete(nearby.keys().next().value);
+}
+function preload(id) {
+  if (nearby.get(id)?._t > Date.now() - 10000) return; // fresh enough already
+  const img = new Image();
+  img.onload = () => { img._t = Date.now(); remember(id, img); };
+  img.src = `${imageUrl(id)}?t=${Date.now()}`;
+}
+// Copy the newest picture already in hand for this camera onto the stage. Returns whether there was one.
+function showLatest(id) {
+  const tile = document.querySelector(`.tile[data-id="${CSS.escape(id)}"] .shot img`);
+  const have = [nearby.get(id), tile].filter(i => i && i.complete && i.naturalWidth);
+  if (!have.length) return false;
+  const src = have.reduce((a, b) => ((b._t || 0) > (a._t || 0) ? b : a));
+  const copy = Object.assign(document.createElement('canvas'), {className: 'ph', width: src.naturalWidth, height: src.naturalHeight});
+  copy.getContext('2d').drawImage(src, 0, 0);
+  stage.prepend(copy);
+  return true;
+}
+function clearStage() {
+  stage._pending = null;
+  stage.querySelectorAll(':scope > img, :scope > canvas.ph').forEach(e => e.remove());
+}
+
 function openViewer(id) {
   const c = state.byId.get(id);
   if (!c) return;
+  const leaving = stage.querySelector(':scope > img');
+  if (state.open && leaving?._t) remember(state.open.id, leaving); // swiping back is instant too
   state.open = c;
   const [abbr, color] = boro(c.area);
   $('#vbullet').textContent = abbr;
@@ -420,10 +456,10 @@ function openViewer(id) {
   $('#vname').textContent = c.name;
   $('#vstar').setAttribute('aria-pressed', state.fav.has(c.id));
   $('#vmaplink').href = `https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lng}`;
-  stage.querySelector('img')?.remove();
-  stage._pending = null;
-  stage.querySelector('.note').textContent = 'Loading…';
-  stage.classList.remove('ok');
+  clearStage();
+  const note = stage.querySelector('.note');
+  note.textContent = 'Loading…';
+  note.hidden = showLatest(c.id);
   $('#vstatus').textContent = 'Connecting…';
   $('#vmsg').textContent = '';
   viewerFrame();
@@ -431,6 +467,9 @@ function openViewer(id) {
   vtimer = setInterval(viewerFrame, VIEWER_MS);
   if (!dlg.open) dlg.showModal();
   history.replaceState(null, '', `#cam-${c.id}`);
+  const list = state.list.length ? state.list : state.cams;
+  const i = list.findIndex(x => x.id === c.id);
+  if (i >= 0 && list.length > 1) for (const d of [1, -1]) preload(list[(i + d + list.length) % list.length].id);
 }
 
 function viewerFrame() {
@@ -459,8 +498,7 @@ function step(dir) {
 dlg.addEventListener('close', () => {
   clearInterval(vtimer);
   state.open = null;
-  stage._pending = null;
-  stage.querySelector('img')?.remove();
+  clearStage();
   history.replaceState(null, '', location.pathname + location.search);
   if (listChanged) { listChanged = false; refresh(); }
   tick();

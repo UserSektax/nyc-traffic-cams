@@ -23,6 +23,43 @@ run(async () => {
   check(true, 'camera images display');
   check(imgReqs < 80, `only on-screen cameras fetched at start (${imgReqs} image requests for ${total} cameras)`);
 
+  // instant open and swipe: with every picture download held, only pictures already in hand can show
+  check(await page.evaluate(() => !!document.querySelector('link[rel=preconnect][href="https://webcams.nyctmc.org"]')), 'page connects to NYC early (preconnect)');
+  const isPicture = u => u.pathname.endsWith('/image');
+  const stageState = () => page.evaluate(() => {
+    const note = document.querySelector('#vstage .note');
+    return {
+      pics: document.querySelectorAll('#vstage > img, #vstage > canvas.ph').length,
+      loading: !note.hidden && getComputedStyle(note).display !== 'none',
+      name: document.querySelector('#vname').textContent,
+    };
+  });
+  await page.route(isPicture, () => {});
+  await page.locator('#grid .tile .shot.ok').first().click();
+  await page.waitForTimeout(50);
+  let st = await stageState();
+  check(st.pics === 1 && !st.loading, `opening a camera shows its picture instantly, no download needed (${st.name})`);
+  await page.unroute(isPicture);
+  await page.waitForTimeout(2000);
+  await page.route(isPicture, () => {});
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(50);
+  st = await stageState();
+  check(st.pics === 1 && !st.loading, `swiping shows the next camera instantly (${st.name})`);
+  await page.unroute(isPicture);
+  await page.waitForTimeout(1500);
+  check((await stageState()).pics === 1, 'the stage holds exactly one picture after live updates');
+  await page.keyboard.press('Escape');
+  // a camera from the middle of the list: off screen, and not next to anything opened so far
+  const farId = await page.evaluate(() => window.NYC_CAMERAS.cameras[Math.floor(window.NYC_CAMERAS.cameras.length / 2)].id);
+  await page.evaluate(id => { location.hash = '#cam-' + id; }, farId);
+  await page.waitForFunction(() => document.querySelector('#viewer').open);
+  check((await stageState()).loading, 'a camera with no picture yet shows Loading…');
+  await page.waitForFunction(() => document.querySelector('#vstage > img')?.naturalWidth > 0, null, { timeout: 20000 });
+  check(true, '…then its live picture');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+
   const nb = await page.locator('#grid .tile .name').first().boundingBox();
   const sb = await page.locator('#grid .tile .shot').first().boundingBox();
   check(nb.y >= sb.y && nb.y + nb.height <= sb.y + sb.height + 1 && nb.x >= sb.x && nb.x + nb.width <= sb.x + sb.width + 1,
