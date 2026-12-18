@@ -55,6 +55,9 @@ select,#near,#clear{height:44px;padding:0 12px;background:var(--field);border:1p
 #routebar{margin-top:10px}
 #routeinfo{margin:0 0 8px;font-weight:600}
 .routeacts{display:flex;flex-wrap:wrap;gap:6px}
+#savedRoutes{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.sroute{display:inline-flex;gap:2px}
+.sroute .del{padding:0 12px;color:var(--mute)}
 a.tool{color:var(--ink);text-decoration:none}
 #msg{margin:8px 0 0;color:var(--yellow);font-size:14px}
 #msg:empty{display:none}
@@ -199,9 +202,11 @@ dialog.stream #vyt{display:inline}
     <div class="routeacts">
       <a id="routeApple" class="tool" href="#" target="_blank" rel="noopener">Drive in Apple Maps</a>
       <button type="button" id="routeView" class="tool">Show on map</button>
+      <button type="button" id="routeSave" class="tool">Save route</button>
       <button type="button" id="routeEnd" class="tool">End route</button>
     </div>
   </div>
+  <div id="savedRoutes" hidden></div>
   <p id="msg" role="status"></p>
 </header>
 
@@ -285,10 +290,12 @@ const state = {
   size: saved.size || 'm',
   view: saved.view === 'map' ? 'map' : 'grid',
   fav: new Set(Array.isArray(saved.fav) ? saved.fav : []),
+  routes: (Array.isArray(saved.routes) ? saved.routes : []) // saved routes: {name, from: {lat, lng}, to: camera id}
+    .filter(r => r && typeof r.name === 'string' && r.to && Number.isFinite(r.from?.lat) && Number.isFinite(r.from?.lng)),
 };
 function save() {
   try {
-    localStorage.setItem('nyc-cams', JSON.stringify({rate: state.rate, size: state.size, view: state.view, fav: [...state.fav]}));
+    localStorage.setItem('nyc-cams', JSON.stringify({rate: state.rate, size: state.size, view: state.view, fav: [...state.fav], routes: state.routes}));
   } catch {}
 }
 // messages show in the top bar and, since the viewer covers the bar, in the viewer too
@@ -351,7 +358,17 @@ function refresh() {
   compute();
   renderChips();
   renderFilterLine();
+  renderSavedRoutes();
   if (state.view === 'grid') renderGrid(); else drawMarkers();
+}
+
+// saved routes sit above the Saved list; a route whose camera has gone (after a list update) is skipped
+function renderSavedRoutes() {
+  const row = $('#savedRoutes');
+  const routes = state.routes.map((r, i) => [r, i]).filter(([r]) => state.byId.has(r.to));
+  row.hidden = state.filter !== 'fav' || !!state.route || !routes.length;
+  row.innerHTML = routes.map(([r, i]) => `<span class="sroute"><button type="button" class="tool" data-route="${i}">${esc(r.name)}</button>` +
+    `<button type="button" class="tool del" data-del="${i}" aria-label="Delete ${esc(r.name)}">✕</button></span>`).join('');
 }
 
 function renderChips() {
@@ -847,13 +864,14 @@ function locate() {
 }
 
 let routing = false;
-async function startRoute(cam) {
+// start: where to drive from (a saved or shared route's start); otherwise where you are
+async function startRoute(cam, start = null) {
   if (routing) return;
   routing = true;
   say('Planning a route…');
   try {
     let from, plan;
-    try { from = state.here || await locate(); } catch (e) { say(e.message); return; }
+    try { from = start || state.here || await locate(); } catch (e) { say(e.message); return; }
     let cams;
     try {
       plan = await planRoute(from, cam);
@@ -956,6 +974,28 @@ $('#near').addEventListener('click', () => {
 $('#vroute').addEventListener('click', () => state.open && startRoute(state.open));
 $('#routeView').addEventListener('click', () => setView(state.view === 'map' ? 'grid' : 'map'));
 $('#routeEnd').addEventListener('click', endRoute);
+$('#routeSave').addEventListener('click', () => {
+  const r = state.route;
+  if (!r) return;
+  const name = (prompt('Name this route', `To ${r.to.name}`) || '').trim();
+  if (!name) return;
+  state.routes.push({name, from: {lat: r.from.lat, lng: r.from.lng}, to: r.to.id});
+  save();
+  say(`Saved “${name}”.`);
+});
+$('#savedRoutes').addEventListener('click', e => {
+  const go = e.target.closest('[data-route]'), del = e.target.closest('[data-del]');
+  if (go) {
+    const r = state.routes[+go.dataset.route];
+    if (r && state.byId.has(r.to)) startRoute(state.byId.get(r.to), r.from);
+  } else if (del) {
+    const i = +del.dataset.del;
+    if (!state.routes[i] || !confirm(`Delete “${state.routes[i].name}”?`)) return;
+    state.routes.splice(i, 1);
+    save();
+    renderSavedRoutes();
+  }
+});
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); if (state.open) viewerFrame(); if (tourTimer) keepAwake(); } });
 function openFromHash() {
   const m = location.hash.match(/^#cam-(.+)$/);

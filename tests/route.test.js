@@ -84,6 +84,52 @@ run(async () => {
     'choosing a borough during a route ends it and shows that borough');
   check(page.errors.length === 0, 'no script errors' + (page.errors.length ? ': ' + page.errors.join(' / ') : ''));
 
+  // --- saved routes ---
+  const sv = await newPage({ geolocation: TIMES_SQ, permissions: ['geolocation'] });
+  const ready = async () => { await sv.reload(); await sv.waitForFunction(() => document.querySelectorAll('#grid .tile').length > 0); };
+  const routeNames = async () => (await sv.locator('#savedRoutes [data-route]').allTextContents()).map(t => t.trim());
+  await openCamera(sv, DEST);
+  await sv.click('#vroute');
+  await sv.waitForFunction(() => !document.querySelector('#routebar').hidden, null, { timeout: 20000 });
+  check(await sv.isVisible('#routeSave') && (await sv.textContent('#routeSave')).trim() === 'Save route', 'route bar offers Save route');
+  let asked = null;
+  sv.once('dialog', d => { asked = { message: d.message(), def: d.defaultValue() }; d.accept('Home to Flatbush'); });
+  await sv.click('#routeSave');
+  check(asked && asked.message === 'Name this route' && asked.def === `To ${DEST}`, `Save route asks for a name (${JSON.stringify(asked)})`);
+  await sv.click('#routeEnd');
+  await sv.click('#savedBtn');
+  check(await sv.isVisible('#savedRoutes') && (await routeNames()).join() === 'Home to Flatbush', 'the Saved list shows the saved route');
+  await ready();
+  await sv.click('#savedBtn');
+  check((await routeNames()).join() === 'Home to Flatbush', 'saved routes are kept after a reload');
+  await sv.context().setGeolocation({ latitude: 40.7282, longitude: -73.7949 }); // now in Queens
+  await sv.click('#savedRoutes [data-route]');
+  await sv.waitForFunction(() => !document.querySelector('#routebar').hidden, null, { timeout: 20000 });
+  const again = { info: (await sv.textContent('#routeinfo')).trim(), apple: await sv.getAttribute('#routeApple', 'href') };
+  check(again.info.startsWith(`Route to ${DEST}:`) && again.apple.includes('saddr=40.758,-73.9855'),
+    `a saved route plans again from where it was saved, not from here (${again.apple})`);
+  check(await sv.isHidden('#savedRoutes'), 'saved routes step aside while a route shows');
+  await sv.click('#routeEnd');
+  let confirmText = null;
+  sv.once('dialog', d => { confirmText = d.message(); d.accept(); });
+  await sv.click('#savedRoutes [data-del]');
+  check(confirmText === 'Delete “Home to Flatbush”?' && (await routeNames()).length === 0, `✕ deletes a saved route after asking (${confirmText})`);
+  await ready();
+  await sv.click('#savedBtn');
+  check((await routeNames()).length === 0, 'a deleted route stays deleted');
+  await sv.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('nyc-cams') || '{}');
+    s.routes = [{ name: 'Gone', from: { lat: 40.758, lng: -73.9855 }, to: 'no-such-id' },
+      { name: 'To Times Square', from: { lat: 40.7, lng: -73.95 }, to: 'yt-ZxCeWQ3Lcig' }];
+    localStorage.setItem('nyc-cams', JSON.stringify(s));
+  });
+  await ready();
+  await sv.click('#savedBtn');
+  check((await routeNames()).join() === 'To Times Square', 'a saved route to a camera that no longer exists is skipped; one to a stream shows');
+  await sv.click('#savedBtn');
+  check(await sv.isHidden('#savedRoutes'), 'saved routes show only in the Saved list');
+  check(sv.errors.length === 0, 'no script errors with saved routes' + (sv.errors.length ? ': ' + sv.errors.join(' / ') : ''));
+
   // --- a huge route from the routing service ---
   const huge = await newPage({ geolocation: TIMES_SQ, permissions: ['geolocation'] });
   await huge.route('**/router.project-osrm.org/**', r => {

@@ -17,8 +17,9 @@ In the big viewer, swipe the picture left or right to change cameras. Turn the p
 - **Streams**: seven official live video streams from EarthCam's YouTube channel: Times Square (two views), Herald Square, the Brooklyn Bridge, the Statue of Liberty, the 9/11 Memorial, and Manhattan from Lincoln Harbor in Weehawken, NJ. They sit in the grid with a red **VIDEO** tag (find them all under **Streams** in Search). The grid shows YouTube's preview picture, which updates every few minutes; the video plays when you open one, muted until you tap for sound. Video uses about 1 GB an hour while open. Streams play from the hosted site or `server.py`, not from a double-clicked `index.html` (YouTube needs a web address).
 - **New Jersey**: 511NJ doesn't offer its cameras to other apps, so Search has a **New Jersey cameras ↗** link that opens 511NJ's own map.
 - **Route**: tap **Route** in the viewer to plan a drive from where you are to that camera.
-  - It shows the distance, the drive time without traffic, and every camera within about a block of the way, in driving order. Flip through them in the viewer to see the traffic yourself, or tap **Show on map** to see the route line.
+  - It shows the distance, the drive time without traffic, and every traffic camera within about a block of the way, in driving order. Flip through them in the viewer to see the traffic yourself, or tap **Show on map** to see the route line.
   - **Drive in Apple Maps** opens turn-by-turn directions with live traffic.
+  - **Save route** keeps it under **Saved** with a name like "Home → Work". Tap it there to plan it again from the same starting point with a fresh drive time, wherever you are now; ✕ deletes it.
   - Routes come from the free [OSRM](https://project-osrm.org) service, which plans by road type and speed limits, not live traffic.
 - **Map**: every camera as a dot, colored by borough. Tap one to watch it.
 - **Search** (top bar): find a street ("broadway 42", "york avenue east 60th"), filter by borough, or sort **Nearest first**. A line under the bar says what's narrowing the list, with **Clear**.
