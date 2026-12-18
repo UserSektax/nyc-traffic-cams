@@ -154,11 +154,10 @@ dialog.stream #vyt{display:inline}
   header{padding:calc(8px + var(--st)) calc(12px + var(--sr)) 8px calc(12px + var(--sl))}
   header::before{margin-bottom:8px}
   .bar{gap:8px}
-  h1{font-size:16px;letter-spacing:.04em}
-  h1::before{margin-right:.35em}
-  h1 .long{display:none}
+  h1{font-size:15px;letter-spacing:.03em}
+  h1::before{display:none} /* phones: the whole name needs the room */
   .tools{gap:4px}
-  .tool{padding:0 8px 0 12px;font-size:13px;letter-spacing:.03em}
+  .tool{padding:0 8px 0 12px;font-size:13px;letter-spacing:0}
   .tool[aria-pressed=true]::before,.tool[aria-expanded=true]::before{left:3px}
   #savedBtn .lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   #q{flex-basis:100%}
@@ -170,7 +169,7 @@ dialog.stream #vyt{display:inline}
   .tile{padding:4px 4px 0}
   dialog{border-radius:0;width:100vw}
 }
-@media (max-width:380px){h1::before{display:none}} /* small phones: the title needs the room */
+@media (max-width:380px){h1{font-size:14px}} /* small phones (SE, mini): the whole name still fits */
 #vland{display:none}
 /* phone turned sideways: pictures fill the screen; a stream keeps a slim bar above the video (nothing may sit on it) */
 @media (orientation:landscape) and (max-height:500px){
@@ -192,7 +191,7 @@ dialog.stream #vyt{display:inline}
 <body data-size="m">
 <header>
   <div class="bar">
-    <h1>NYC<span class="long"> traffic</span> cams</h1>
+    <h1>5HECK MAPS</h1>
     <div class="tools">
       <button type="button" id="searchBtn" class="tool" aria-expanded="false" aria-controls="searchPanel">Search</button>
       <button type="button" id="savedBtn" class="tool" aria-pressed="false"><span class="star-ico" aria-hidden="true">★</span><span class="lbl">Saved</span> <small id="savedCount">0</small></button>

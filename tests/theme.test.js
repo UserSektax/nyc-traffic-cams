@@ -106,6 +106,18 @@ run(async () => {
     readable(await textSweep(page), `${label}, Saved`);
   }
 
+  // --- header title: the whole name fits, with a few pixels to spare for wider phone fonts ---
+  for (const width of [1280, 390, 375]) {
+    const hp = await newPage({ width, height: 844 });
+    const h = await hp.$eval('h1', el => {
+      const r = document.createRange(); r.selectNodeContents(el);
+      const pre = getComputedStyle(el, '::before');
+      const mark = pre.display === 'none' ? 0 : parseFloat(pre.width) + parseFloat(pre.marginRight);
+      return { text: el.innerText, need: Math.round(r.getBoundingClientRect().width + mark), room: el.clientWidth };
+    });
+    check(h.text === '5HECK MAPS' && h.need <= h.room - 6, `${width}px wide: the header reads 5HECK MAPS and fits (${JSON.stringify(h)})`);
+  }
+
   // --- camera tiles ---
   const t = await newPage({ width: 1280, height: 860 });
   const tiles = await t.$$eval('#grid .tile', ts => ts.slice(0, 6).map(tile => {
