@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>NYC traffic cams</title>
 <meta name="description" content="Watch New York City's public NYC DOT traffic cameras live: a searchable camera wall and map covering all five boroughs.">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#cdc7ad">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -15,40 +15,47 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://webcams.nyctmc.org">
 <style>
-:root{--st:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);color-scheme:dark;--bg:#0d0e10;--panel:#17191d;--field:#1d2025;--line:#30343b;--ink:#f4f4f2;--mute:#a3a7ae;--yellow:#fccc0a;--red:#ee352e;--tile:260px}
+:root{--st:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);color-scheme:light;--bg:#d8d2bb;--panel:#cdc7ad;--field:#e4dfca;--line:#6f6a5c;--ink:#3b3830;--mute:#524e43;--red:#8a2e1f;--grid:rgb(59 56 48/.06);--tile:260px}
 body[data-size=s]{--tile:180px}body[data-size=l]{--tile:400px}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Helvetica Neue",Helvetica,Arial,sans-serif;overflow-x:clip}
+body{margin:0;background:linear-gradient(var(--grid) 1px,transparent 1px) 0 0/24px 24px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/24px 24px,var(--bg);color:var(--ink);font:16px/1.5 "Helvetica Neue",Helvetica,Arial,sans-serif;overflow-x:clip}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
-:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 a{color:var(--ink)}
 
-header{position:sticky;top:0;z-index:1000;background:#000;padding:calc(10px + var(--st)) calc(16px + var(--sr)) 10px calc(16px + var(--sl));border-bottom:1px solid var(--line)}
-header::before{content:"";display:block;height:2px;background:#fff;margin-bottom:10px}
+header{position:sticky;top:0;z-index:1000;background:var(--panel) linear-gradient(var(--ink) var(--st),transparent var(--st)) no-repeat;padding:calc(10px + var(--st)) calc(16px + var(--sr)) 10px calc(16px + var(--sl));border-bottom:1px solid var(--line)}
+header::before{content:"";display:block;height:4px;border-top:2px solid var(--ink);border-bottom:1px solid var(--ink);margin-bottom:10px}
 .bar{display:flex;align-items:center;gap:12px}
-h1{margin:0;flex:1;font-size:clamp(24px,3vw,32px);line-height:1.05;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
+h1{margin:0;flex:1;font-size:clamp(20px,2.6vw,26px);line-height:1.05;font-weight:600;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+h1::before{content:"";display:inline-block;width:.42em;height:.42em;margin-right:.5em;background:currentColor;vertical-align:.1em}
 .tools{display:flex;gap:6px}
-.tool{display:flex;align-items:center;gap:5px;height:44px;min-width:44px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--field);white-space:nowrap}
-.tool[aria-pressed=true],.tool[aria-expanded=true]{background:#fff;color:#000;border-color:#fff;font-weight:700}
+.tool{position:relative;display:flex;align-items:center;justify-content:center;gap:5px;height:44px;min-width:44px;padding:0 14px 0 16px;border:1px solid var(--line);border-radius:0;background:var(--field);white-space:nowrap;font-size:14px;letter-spacing:.08em;text-transform:uppercase}
+.tool[aria-pressed=true],.tool[aria-expanded=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tool[aria-pressed=true]::before,.tool[aria-expanded=true]::before,.chips button[aria-pressed=true]::before,#near[aria-pressed=true]::before{content:"";position:absolute;left:5px;top:50%;width:6px;height:6px;margin-top:-3px;background:currentColor}
+@media (hover:hover){.tool:hover,.chips button:hover,#near:hover,#clear:hover,.icon:hover{background:var(--panel)}.tool[aria-pressed=true]:hover,.tool[aria-expanded=true]:hover,.chips button[aria-pressed=true]:hover,#near[aria-pressed=true]:hover{background:var(--ink)}}
 .tool small{font-size:13px;color:var(--mute)}
-.tool[aria-pressed=true] small{color:#444}
-.tool[aria-pressed=true] .star-ico{color:#a07c00}
+.tool[aria-pressed=true] small{color:var(--panel)}
+.tool[aria-pressed=true] .star-ico{color:var(--bg)}
 .tool svg{width:20px;height:20px;display:block}
 #setBtn{padding:0 11px}
 .panel{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
-#q{flex:1 1 260px;height:44px;padding:0 14px;background:var(--field);border:1px solid var(--line);border-radius:8px;font-size:16px}
+#q{flex:1 1 260px;height:44px;padding:0 14px;background:var(--field);border:1px solid var(--line);border-radius:0;font-size:16px}
+#q::placeholder{color:var(--mute)}
 .chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:0 1 auto}
 .chips::-webkit-scrollbar{display:none}
-.chips button{flex:none;display:flex;align-items:center;gap:7px;height:44px;padding:0 14px 0 8px;border:1px solid var(--line);border-radius:999px;background:var(--field);white-space:nowrap}
-.chips button.plain{padding-left:14px}
-.chips button[aria-pressed=true]{background:#fff;color:#000;border-color:#fff;font-weight:700}
+.chips button{position:relative;flex:none;display:flex;align-items:center;gap:7px;height:44px;padding:0 14px 0 8px;border:1px solid var(--line);border-radius:0;background:var(--field);white-space:nowrap;font-size:14px;letter-spacing:.08em;text-transform:uppercase}
+.chips button.plain{padding-left:16px}
+.chips button[aria-pressed=true]:not(.plain){padding-left:16px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chips button[aria-pressed=true] .bullet{background:var(--bg);color:var(--ink)}
 .chips small{color:var(--mute);font-size:13px}
-.chips button[aria-pressed=true] small{color:#444}
-#setPanel label{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:14px}
-select,#near,#clear{height:44px;padding:0 12px;background:var(--field);border:1px solid var(--line);border-radius:8px;font-size:16px}
-#near[aria-pressed=true]{background:#fff;color:#000;font-weight:700}
+.chips button[aria-pressed=true] small{color:var(--panel)}
+#setPanel label{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:13px;letter-spacing:.08em;text-transform:uppercase}
+select,#near,#clear{height:44px;padding:0 12px;background:var(--field);border:1px solid var(--line);border-radius:0;font-size:16px}
+#near,#clear{position:relative;padding:0 14px 0 16px;font-size:14px;letter-spacing:.08em;text-transform:uppercase}
+#near[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 #datanote{flex-basis:100%;margin:0;color:var(--mute);font-size:14px}
 #filterline{display:flex;align-items:center;gap:10px;margin:8px 0 0;color:var(--mute);font-size:15px}
 #filtertext{flex:1}
@@ -61,11 +68,12 @@ select,#near,#clear{height:44px;padding:0 12px;background:var(--field);border:1p
 .sroute{display:inline-flex;gap:2px}
 .sroute .del{padding:0 12px;color:var(--mute)}
 a.tool{color:var(--ink);text-decoration:none}
-#msg{margin:8px 0 0;color:var(--yellow);font-size:14px}
+#msg{margin:8px 0 0;color:var(--red);font-size:14px}
 #msg:empty{display:none}
 
-.bullet{flex:none;display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;color:#fff;font-weight:700;font-size:12px;letter-spacing:-.02em}
-.star-ico{color:var(--yellow);font-size:18px;line-height:1}
+.bullet{flex:none;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:0;background:var(--ink);color:var(--bg);font-weight:700;font-size:11px;letter-spacing:.02em}
+.bullet.red{background:var(--red)}
+.star-ico{color:var(--ink);font-size:18px;line-height:1}
 
 #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(var(--tile),100%),1fr));gap:12px;padding:16px calc(16px + var(--sr)) 16px calc(16px + var(--sl))}
 .tile{position:relative;border-radius:10px;overflow:hidden;background:#050506}
@@ -79,7 +87,7 @@ a.tool{color:var(--ink);text-decoration:none}
 .name{flex:1;font-size:15px;line-height:1.3;font-weight:600;color:#fff;text-shadow:0 1px 2px #000;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dist{color:#ddd;font-size:13px;flex:none;text-shadow:0 1px 2px #000}
 .star{flex:none;width:44px;height:44px;border:0;background:none;color:rgb(255 255 255/.55);font-size:22px;line-height:1;pointer-events:auto;text-shadow:0 1px 2px #000}
-.star[aria-pressed=true]{color:var(--yellow)}
+.star[aria-pressed=true]{color:var(--bg)}
 #empty{padding:48px 16px;text-align:center;color:var(--mute)}
 
 #map{height:calc(100dvh - 200px);min-height:420px;background:#111}
@@ -90,7 +98,7 @@ body.map-mode #map{height:100%;min-height:0}
 body.map-mode footer{display:none}
 .leaflet-tooltip{font:13px/1.3 "Helvetica Neue",Helvetica,Arial,sans-serif}
 
-footer{padding:20px calc(16px + var(--sr)) calc(32px + var(--sb)) calc(16px + var(--sl));color:var(--mute);font-size:13px;border-top:1px solid #1f2227}
+footer{padding:20px calc(16px + var(--sr)) calc(32px + var(--sb)) calc(16px + var(--sl));color:var(--mute);font-size:13px;border-top:1px solid var(--line)}
 footer p{margin:0 0 6px;max-width:80ch}
 
 dialog{padding:var(--st) var(--sr) var(--sb) var(--sl);border:0;border-radius:12px;background:#000;color:var(--ink);width:min(1100px,100vw);max-width:100vw;max-height:100dvh;overflow:auto}
@@ -98,7 +106,7 @@ dialog::backdrop{background:rgb(0 0 0/.82)}
 .vhead{display:flex;align-items:center;gap:10px;padding:10px 8px 10px 14px}
 #vname{margin:0;flex:1;font-size:clamp(18px,2.4vw,24px);line-height:1.2}
 .icon{flex:none;min-width:44px;height:44px;border:1px solid var(--line);border-radius:8px;background:var(--field);font-size:18px;padding:0 10px}
-#vstar[aria-pressed=true]{color:var(--yellow)}
+#vstar[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 #vstage{position:relative;aspect-ratio:22/15;max-height:calc(100dvh - 140px);margin:0 auto;background:#050506}
 #vstage img{display:block;width:100%;height:100%;object-fit:contain;background:#000}
 #vstage .note{inset:12px auto auto 12px;font-size:14px}
@@ -108,15 +116,15 @@ dialog::backdrop{background:rgb(0 0 0/.82)}
 .vfoot{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:10px 14px 14px;color:var(--mute);font-size:14px}
 #vstatus{order:-1;flex-basis:100%} /* its own line; arrows, actions and links share the next */
 .vacts{display:flex;flex-wrap:wrap;gap:8px}
-#vtour[aria-pressed=true]{border-color:var(--yellow);color:var(--yellow)}
-#vmsg{flex-basis:100%;margin:0;color:var(--yellow)}
+#vtour[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#vmsg{flex-basis:100%;margin:0;color:var(--red)}
 #vmsg:empty{display:none}
 .live{display:inline-block;width:9px;height:9px;border-radius:50%;background:#2ecc71;margin-right:6px;vertical-align:1px}
 .live.off{background:var(--red)}
 #vstage:fullscreen{max-height:none;width:100%;height:100%;aspect-ratio:auto}
 #vrp{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
 #vreplay{display:flex;align-items:center;gap:10px;padding:6px 14px 0;color:var(--mute);font-size:14px}
-#vscrub{flex:1;min-width:0;height:44px;margin:0;accent-color:var(--yellow)}
+#vscrub{flex:1;min-width:0;height:44px;margin:0;accent-color:var(--ink)}
 #vlive{flex:none}
 #vstage > iframe,#vplayer{position:absolute;inset:0;width:100%;height:100%;border:0}
 /* streams: YouTube's player allows nothing on top of it, so the arrows move to the footer */
@@ -130,10 +138,13 @@ dialog.stream #vyt{display:inline}
 @media (max-width:700px){
   header{padding:calc(8px + var(--st)) calc(12px + var(--sr)) 8px calc(12px + var(--sl))}
   header::before{margin-bottom:8px}
-  h1{font-size:24px}
+  .bar{gap:8px}
+  h1{font-size:16px;letter-spacing:.04em}
+  h1::before{margin-right:.35em}
   h1 .long{display:none}
-  .tools{gap:5px}
-  .tool{padding:0 11px;font-size:15px}
+  .tools{gap:4px}
+  .tool{padding:0 8px 0 12px;font-size:13px;letter-spacing:.03em}
+  .tool[aria-pressed=true]::before,.tool[aria-expanded=true]::before{left:3px}
   #savedBtn .lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   #q{flex-basis:100%}
   .chips{width:100%}
@@ -144,6 +155,7 @@ dialog.stream #vyt{display:inline}
   .tile{border-radius:0}
   dialog{border-radius:0;width:100vw}
 }
+@media (max-width:380px){h1::before{display:none}} /* small phones: the title needs the room */
 #vland{display:none}
 /* phone turned sideways: pictures fill the screen; a stream keeps a slim bar above the video (nothing may sit on it) */
 @media (orientation:landscape) and (max-height:500px){
@@ -269,14 +281,8 @@ dialog.stream #vyt{display:inline}
 <script src="streams.js"></script>
 <script>
 {
-const BOROUGHS = {
-  Manhattan: ['M', '#ee352e'],
-  Brooklyn: ['BK', '#0039a6'],
-  Queens: ['Q', '#b933ad'],
-  Bronx: ['BX', '#00933c'],
-  'Staten Island': ['SI', '#ff6319'],
-};
-const OTHER_AREAS = {'New Jersey': ['NJ', '#5a6470']}; // streams outside the five boroughs; no chip
+const BOROUGHS = {Manhattan: 'M', Brooklyn: 'BK', Queens: 'Q', Bronx: 'BX', 'Staten Island': 'SI'}; // badge letters
+const OTHER_AREAS = {'New Jersey': 'NJ'}; // streams outside the five boroughs; no chip
 const PREVIEW_MS = 300000; // YouTube updates a live stream's preview picture about every 5 minutes
 const imageUrl = id => `https://webcams.nyctmc.org/api/cameras/${encodeURIComponent(id)}/image`;
 const VIEWER_MS = 1000; // NYC posts a new picture about every 2 s; checking every 1 s shows it sooner
@@ -287,7 +293,7 @@ const LEAFLET = {
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
-const boro = area => BOROUGHS[area] || OTHER_AREAS[area] || ['•', '#555'];
+const boro = area => BOROUGHS[area] || OTHER_AREAS[area] || '•';
 const isStream = c => c?.kind === 'stream';
 
 // ---- saved settings (one browser only) ----
@@ -387,9 +393,9 @@ function renderChips() {
   let streams = 0;
   for (const c of state.cams) if (isStream(c)) streams++; else counts[c.area] = (counts[c.area] || 0) + 1;
   const chips = [['all', '<span>All</span>', 'plain'],
-    ...Object.entries(BOROUGHS).map(([name, [abbr, color]]) =>
-      [name, `<span class="bullet" style="background:${color}">${abbr}</span><span>${esc(name)}</span> <small>${counts[name] || 0}</small>`, '']),
-    ['streams', `<span class="bullet" style="background:var(--red)">▶</span><span>Streams</span> <small>${streams}</small>`, ''],
+    ...Object.entries(BOROUGHS).map(([name, abbr]) =>
+      [name, `<span class="bullet">${abbr}</span><span>${esc(name)}</span> <small>${counts[name] || 0}</small>`, '']),
+    ['streams', `<span class="bullet red">▶</span><span>Streams</span> <small>${streams}</small>`, ''],
   ];
   $('#chips').innerHTML = chips.map(([id, html, cls]) =>
     `<button type="button" class="${cls}" data-filter="${esc(id)}" aria-pressed="${state.filter === id}">${html}</button>`).join('');
@@ -471,11 +477,11 @@ function refreshTile(tile) {
 }
 
 function tileHtml(c) {
-  const [abbr, color] = boro(c.area);
+  const abbr = boro(c.area);
   const fav = state.fav.has(c.id);
   return `<article class="tile" data-id="${esc(c.id)}"${isStream(c) ? ' data-stream' : ''}>
 <button type="button" class="shot" data-act="open" aria-label="Watch ${esc(c.name)}"><span class="note">Loading…</span>${isStream(c) ? '<span class="tag">VIDEO</span>' : ''}</button>
-<div class="meta"><span class="bullet" style="background:${color}" title="${esc(c.area)}">${abbr}</span><span class="name" title="${esc(c.name)}">${esc(c.name)}</span>${c.dist != null ? `<span class="dist">${c.dist < 10 ? c.dist.toFixed(1) : Math.round(c.dist)} mi</span>` : ''}<button type="button" class="star" data-act="fav" aria-pressed="${fav}" aria-label="Save ${esc(c.name)}">★</button></div>
+<div class="meta"><span class="bullet" title="${esc(c.area)}">${abbr}</span><span class="name" title="${esc(c.name)}">${esc(c.name)}</span>${c.dist != null ? `<span class="dist">${c.dist < 10 ? c.dist.toFixed(1) : Math.round(c.dist)} mi</span>` : ''}<button type="button" class="star" data-act="fav" aria-pressed="${fav}" aria-label="Save ${esc(c.name)}">★</button></div>
 </article>`;
 }
 
@@ -632,9 +638,8 @@ function openViewer(id) {
   const leaving = stage.querySelector(':scope > img');
   if (state.open && leaving?._t) remember(state.open.id, leaving); // swiping back is instant too
   state.open = c;
-  const [abbr, color] = boro(c.area);
+  const abbr = boro(c.area);
   $('#vbullet').textContent = abbr;
-  $('#vbullet').style.background = color;
   $('#vbullet').title = c.area;
   $('#vname').textContent = c.name;
   $('#vlname').textContent = c.name;
@@ -811,7 +816,7 @@ function drawMarkers() {
   markers.clearLayers();
   for (const c of state.list) {
     L.circleMarker([c.lat, c.lng], isStream(c) ? {radius: 9, weight: 3, color: '#ee352e', fillColor: '#fff', fillOpacity: 1}
-      : {radius: 7, weight: 1.5, color: '#fff', fillColor: boro(c.area)[1], fillOpacity: 1})
+      : {radius: 7, weight: 1.5, color: '#fff', fillColor: '#3b3830', fillOpacity: 1})
       .bindTooltip(esc(c.name), {direction: 'top', offset: [0, -6]})
       .on('click', () => openViewer(c.id))
       .addTo(markers);
