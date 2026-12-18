@@ -40,7 +40,7 @@ Then open http://localhost:8000. The server fetches the current camera list from
 
 **On your phone without the hosted site:** run `python3 server.py --host 0.0.0.0` on a computer, then open the address it prints (for example `http://192.168.1.20:8000`) on a phone on the same Wi-Fi. "Near me" only works on `localhost` or https, so it won't work on the phone this way.
 
-**Refresh the saved list:** `python3 server.py --update` rewrites `cameras.js` from NYC DOT. The hosted site uses this saved list, so commit the updated `cameras.js` to refresh it there too.
+**Refresh the saved list:** `python3 server.py --update` rewrites `cameras.js` from NYC DOT (only when the list changed). The hosted site uses this saved list, and a GitHub Actions job (`.github/workflows/update-cameras.yml`) refreshes and commits it every Monday; it never saves fewer than 500 cameras (`--min 500`). Run it any time from the repository's Actions tab.
 
 ## Files
 
@@ -49,7 +49,8 @@ Then open http://localhost:8000. The server fetches the current camera list from
 | `index.html` | The whole app: page, styles and script. No build step. |
 | `cameras.js` | Saved copy of NYC DOT's camera list (id, name, borough, coordinates). |
 | `streams.js` | The live video streams (YouTube video id, name, location). If EarthCam restarts a stream, its new id goes here. |
-| `server.py` | Optional local server that serves the app plus a live `/api/cameras`. Python standard library only. |
+| `server.py` | Optional local server that serves the app plus a live `/api/cameras`, and refreshes `cameras.js` (`--update`). Python standard library only. |
+| `.github/workflows/update-cameras.yml` | Weekly job that refreshes `cameras.js`. |
 | `manifest.webmanifest`, `apple-touch-icon.png`, `icon-*.png` | Home-screen icon and app settings for phones. |
 
 ## Where the data comes from
@@ -73,6 +74,7 @@ node tests/streams.test.js "file://$PWD/index.html"  # live video streams (YouTu
 node tests/replay.test.js "file://$PWD/index.html"   # replay the last minute (fake clock)
 node tests/tour.test.js "file://$PWD/index.html"     # auto tour (fake clock)
 node tests/share.test.js "file://$PWD/index.html"    # share links (clipboard and share sheet recorded)
+python3 -m unittest -q tests/update_test.py           # refreshing cameras.js safely
 ```
 
 Pass `http://localhost:8000/` (with `server.py` running) or the live site's address instead of the `file://` path to test those. Set `SHOTS=/some/folder` to also save screenshots.

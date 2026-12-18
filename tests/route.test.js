@@ -86,8 +86,9 @@ run(async () => {
   await page.waitForFunction(() => !document.querySelector('#routebar').hidden, null, { timeout: 20000 });
   await openSearch(page);
   await page.click('[data-filter="Queens"]');
-  check(await page.isHidden('#routebar') && (await page.locator('#grid .tile').count()) === 212,
-    'choosing a borough during a route ends it and shows that borough');
+  const queens = await page.evaluate(() => window.NYC_CAMERAS.cameras.filter(c => c.area === 'Queens').length);
+  check(await page.isHidden('#routebar') && (await page.locator('#grid .tile').count()) === queens,
+    `choosing a borough during a route ends it and shows that borough (Queens ${queens})`);
   check(page.errors.length === 0, 'no script errors' + (page.errors.length ? ': ' + page.errors.join(' / ') : ''));
 
   // --- saved routes ---

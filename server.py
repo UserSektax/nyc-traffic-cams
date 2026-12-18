@@ -13,6 +13,7 @@ read NYC DOT's list directly, so this server reads it and hands it to the page a
 import argparse
 import json
 import socket
+import sys
 import time
 import urllib.request
 from functools import partial
@@ -44,17 +45,35 @@ def fetch_cameras():
     return sorted(cams, key=lambda c: c["name"].lower())
 
 
-def write_bundle():
-    cams = fetch_cameras()
+def bundle_rows(cams):
+    return [json.dumps(c, separators=(",", ":")) for c in cams]
+
+
+def write_bundle(cams, path=HERE / "cameras.js", min_count=0):
+    """Save cams to path as cameras.js. Returns True if it wrote the file.
+
+    Refuses (and leaves the file alone) when there are fewer than min_count cameras,
+    so a bad answer from NYC DOT can't empty the list. Leaves the file alone when the
+    cameras are the same as last time, so its saved date says when the list last changed.
+    """
+    if len(cams) < min_count:
+        print(f"Refused: only {len(cams)} cameras (need at least {min_count}).")
+        return False
+    rows = bundle_rows(cams)
+    if path.exists():
+        old = path.read_text(encoding="utf-8").splitlines()
+        if [line.rstrip(",") for line in old if line.startswith("{")] == rows:
+            print(f"No changes ({len(cams)} cameras).")
+            return False
     saved = time.strftime("%Y-%m-%d")
-    rows = ",\n".join(json.dumps(c, separators=(",", ":")) for c in cams)
-    (HERE / "cameras.js").write_text(
+    path.write_text(
         f"// NYC DOT traffic cameras, saved {saved} from {SOURCE}\n"
         "// Refresh with: python3 server.py --update\n"
-        f'window.NYC_CAMERAS = {{"saved":"{saved}","cameras":[\n{rows}\n]}};\n',
+        f'window.NYC_CAMERAS = {{"saved":"{saved}","cameras":[\n' + ",\n".join(rows) + "\n]};\n",
         encoding="utf-8",
     )
-    print(f"Saved {len(cams)} cameras to {HERE / 'cameras.js'}")
+    print(f"Saved {len(cams)} cameras to {path}")
+    return True
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -96,10 +115,16 @@ def main():
     parser.add_argument("--host", default="127.0.0.1", help="use 0.0.0.0 to allow other devices")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--update", action="store_true", help="refresh cameras.js and exit")
+    parser.add_argument("--min", type=int, default=0, metavar="N",
+                        help="with --update: refuse to save fewer than N cameras (exit code 1)")
     args = parser.parse_args()
 
     if args.update:
-        write_bundle()
+        cams = fetch_cameras()
+        if len(cams) < args.min:
+            write_bundle(cams, min_count=args.min)
+            sys.exit(1)
+        write_bundle(cams)
         return
 
     server = ThreadingHTTPServer((args.host, args.port), partial(Handler, directory=str(HERE)))
