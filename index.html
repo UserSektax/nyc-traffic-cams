@@ -58,7 +58,6 @@ select,#near,#clear{height:44px;padding:0 12px;background:var(--field);border:1p
 a.tool{color:var(--ink);text-decoration:none}
 #msg{margin:8px 0 0;color:var(--yellow);font-size:14px}
 #msg:empty{display:none}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 .bullet{flex:none;display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;color:#fff;font-weight:700;font-size:12px;letter-spacing:-.02em}
 .star-ico{color:var(--yellow);font-size:18px;line-height:1}
@@ -330,6 +329,7 @@ function renderFilterLine() {
 }
 
 function setFilter(filter) {
+  dropRoute();
   state.filter = filter;
   refresh();
 }
@@ -540,7 +540,7 @@ function toggleFav(id) {
 }
 
 // ---- map (Leaflet loads only when the map is first opened) ----
-let map = null, markers = null, meDot = null, routeLine = null, leafletLoading = null;
+let map = null, markers = null, meDot = null, routeLine = null, routeRenderer = null, leafletLoading = null;
 function loadLeaflet() {
   if (window.L) return Promise.resolve();
   return leafletLoading ||= new Promise((resolve, reject) => {
@@ -578,7 +578,7 @@ function drawMarkers() {
   }
   if (routeLine) { routeLine.remove(); routeLine = null; }
   if (state.route) {
-    routeLine = L.polyline(state.route.coords, {renderer: L.svg(), className: 'route-line', color: '#fccc0a', weight: 5, opacity: .9, interactive: false}).addTo(map);
+    routeLine = L.polyline(state.route.coords, {renderer: routeRenderer ||= L.svg(), className: 'route-line', color: '#fccc0a', weight: 5, opacity: .9, interactive: false}).addTo(map);
     if (!state.route.fitted) { map.fitBounds(routeLine.getBounds(), {padding: [30, 30]}); state.route.fitted = true; }
   }
   if (meDot) meDot.remove();
@@ -603,8 +603,9 @@ async function planRoute(from, to) {
 function camsAlongRoute(coords, cams, meters = 100) {
   const kx = Math.cos(coords[0][0] * Math.PI / 180) * 111320, ky = 110540;
   const pts = coords.map(([lat, lng]) => [lng * kx, lat * ky]);
-  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
-  const [x0, x1, y0, y1] = [Math.min(...xs) - meters, Math.max(...xs) + meters, Math.min(...ys) - meters, Math.max(...ys) + meters];
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; // a loop, not Math.min(...xs): long routes overflow the stack
+  for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  x0 -= meters; x1 += meters; y0 -= meters; y1 += meters;
   const segs = [];
   let total = 0;
   for (let i = 1; i < pts.length; i++) {
@@ -645,8 +646,11 @@ async function startRoute(cam) {
   try {
     let from, plan;
     try { from = state.here || await locate(); } catch (e) { say(e.message); return; }
-    try { plan = await planRoute(from, cam); } catch { say('Couldn’t plan a route right now.'); return; }
-    const cams = camsAlongRoute(plan.coords, state.cams).filter(c => c.id !== cam.id).concat(cam); // destination last
+    let cams;
+    try {
+      plan = await planRoute(from, cam);
+      cams = camsAlongRoute(plan.coords, state.cams).filter(c => c.id !== cam.id).concat(cam); // destination last
+    } catch { say('Couldn’t plan a route right now.'); return; }
     state.route = {to: cam, from, ...plan, cams, fitted: false};
     say('');
     if (dlg.open) dlg.close();
@@ -655,15 +659,22 @@ async function startRoute(cam) {
     $('#routebar').hidden = false;
     closePanels();
     refresh();
+  } catch {
+    dropRoute();
+    say('Couldn’t plan a route right now.');
   } finally {
     routing = false;
   }
 }
 
 // The route never changes search, filter or Nearest first, so ending it brings back whatever showed before.
-function endRoute() {
+// Choosing a borough, Saved or typing a search ends the route too, so those always do what they say.
+function dropRoute() {
   state.route = null;
   $('#routebar').hidden = true;
+}
+function endRoute() {
+  dropRoute();
   refresh();
 }
 
@@ -711,7 +722,7 @@ for (const [btn, panel] of panels) {
 let typing = null;
 $('#q').addEventListener('input', e => {
   clearTimeout(typing);
-  typing = setTimeout(() => { state.q = e.target.value; refresh(); }, 150);
+  typing = setTimeout(() => { dropRoute(); state.q = e.target.value; refresh(); }, 150);
 });
 $('#rate').addEventListener('change', e => { state.rate = +e.target.value; save(); schedule(); });
 $('#size').addEventListener('change', e => { state.size = e.target.value; document.body.dataset.size = state.size; save(); });

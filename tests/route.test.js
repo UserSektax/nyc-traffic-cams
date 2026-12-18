@@ -68,10 +68,36 @@ run(async () => {
   await page.waitForTimeout(2000);
   await shot(page, 'route-map');
   await page.click('#routeView');
+  for (let i = 0; i < 3; i++) { await page.click('#routeView'); await page.waitForTimeout(300); }
+  check(await page.evaluate(() => document.querySelectorAll('#map .leaflet-overlay-pane svg').length) === 1,
+    'switching between map and cameras keeps one route drawing layer');
+  await page.click('#routeView');
   await page.click('#routeEnd');
   check(await page.isHidden('#routebar') && (await page.locator('#grid .tile').count()) === before,
     `End route brings back the Brooklyn list (${before} cameras)`);
+  await openCamera(page, DEST);
+  await page.click('#vroute');
+  await page.waitForFunction(() => !document.querySelector('#routebar').hidden, null, { timeout: 20000 });
+  await openSearch(page);
+  await page.click('[data-filter="Queens"]');
+  check(await page.isHidden('#routebar') && (await page.locator('#grid .tile').count()) === 212,
+    'choosing a borough during a route ends it and shows that borough');
   check(page.errors.length === 0, 'no script errors' + (page.errors.length ? ': ' + page.errors.join(' / ') : ''));
+
+  // --- a huge route from the routing service ---
+  const huge = await newPage({ geolocation: TIMES_SQ, permissions: ['geolocation'] });
+  await huge.route('**/router.project-osrm.org/**', r => {
+    const n = 200000, a = [-73.9855, 40.758], b = [-73.969278, 40.672796];
+    const coordinates = Array.from({ length: n }, (_, i) => [a[0] + (b[0] - a[0]) * i / (n - 1), a[1] + (b[1] - a[1]) * i / (n - 1)]);
+    r.fulfill({ contentType: 'application/json', body: JSON.stringify({ code: 'Ok', routes: [{ distance: 16000, duration: 1300, geometry: { type: 'LineString', coordinates } }] }) });
+  });
+  await openCamera(huge, DEST);
+  await huge.click('#vroute');
+  await huge.waitForFunction(() => !document.querySelector('#routebar').hidden ||
+    (document.querySelector('#vmsg').textContent && document.querySelector('#vmsg').textContent !== 'Planning a route…'), null, { timeout: 30000 })
+    .catch(() => {});
+  const hugeState = await huge.evaluate(() => ({ bar: !document.querySelector('#routebar').hidden, msg: document.querySelector('#vmsg').textContent }));
+  check(hugeState.bar || hugeState.msg === 'Couldn’t plan a route right now.', `a 200,000-point route doesn't get stuck (${hugeState.bar ? 'route shown' : `message: "${hugeState.msg}"`})`);
 
   // --- location denied ---
   const denied = await newPage();
