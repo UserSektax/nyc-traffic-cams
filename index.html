@@ -107,6 +107,10 @@ dialog::backdrop{background:rgb(0 0 0/.82)}
 .live{display:inline-block;width:9px;height:9px;border-radius:50%;background:#2ecc71;margin-right:6px;vertical-align:1px}
 .live.off{background:var(--red)}
 #vstage:fullscreen{max-height:none;width:100%;height:100%;aspect-ratio:auto}
+#vrp{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+#vreplay{display:flex;align-items:center;gap:10px;padding:6px 14px 0;color:var(--mute);font-size:14px}
+#vscrub{flex:1;min-width:0;height:44px;margin:0;accent-color:var(--yellow)}
+#vlive{flex:none}
 #vstage > iframe,#vplayer{position:absolute;inset:0;width:100%;height:100%;border:0}
 /* streams: YouTube's player allows nothing on top of it, so the arrows move to the footer */
 dialog.stream #vstage{aspect-ratio:16/9}
@@ -210,6 +214,12 @@ dialog.stream #vyt{display:inline}
     <span class="note">Loading…</span>
     <button type="button" id="vprev" class="nav" aria-label="Previous camera">‹</button>
     <button type="button" id="vnext" class="nav" aria-label="Next camera">›</button>
+  </div>
+  <div id="vreplay" hidden>
+    <label for="vscrub">Replay</label>
+    <input type="range" id="vscrub" min="0" max="1" step="1" value="1">
+    <span id="vago"></span>
+    <button type="button" id="vlive" class="tool">Live</button>
   </div>
   <div class="vfoot">
     <button type="button" id="vprev2" class="icon" aria-label="Previous">‹</button>
@@ -474,6 +484,58 @@ function clearStage() {
   stage.querySelectorAll(':scope > img, :scope > canvas.ph').forEach(e => e.remove());
 }
 
+// ---- replay: the open camera's pictures from the last minute ----
+const REPLAY_MS = 60000;
+const replay = {frames: [], at: null}; // frames {img, t}, oldest first; at: the index on screen, or null for live
+const scrub = $('#vscrub'), rp = Object.assign(document.createElement('canvas'), {id: 'vrp', hidden: true});
+stage.prepend(rp); // live pictures keep arriving underneath it
+let lastCheck = '';
+function liveStatus() {
+  $('#vstatus').innerHTML = `<span class="live"></span>Live · checked ${esc(lastCheck)} · ${esc(state.open?.area || '')}`;
+}
+function clearReplay() {
+  replay.frames = [];
+  replay.at = null;
+  rp.hidden = true;
+  $('#vreplay').hidden = true;
+  $('#vago').textContent = '';
+}
+function addReplay(img) {
+  const now = Date.now();
+  replay.frames.push({img, t: img._t || now});
+  let dropped = 0;
+  while (replay.frames[0].t < now - REPLAY_MS) { replay.frames.shift(); dropped++; }
+  scrub.max = replay.frames.length - 1;
+  if (replay.at === null) scrub.value = scrub.max;
+  else { replay.at = Math.max(0, replay.at - dropped); showReplay(replay.at); }
+  $('#vreplay').hidden = replay.frames.length < 2;
+}
+function showReplay(i) {
+  if (i >= replay.frames.length - 1) { goLive(); return; }
+  replay.at = i;
+  scrub.value = i;
+  const {img, t} = replay.frames[i];
+  if (rp._img !== img) {
+    rp.width = img.naturalWidth;
+    rp.height = img.naturalHeight;
+    rp.getContext('2d').drawImage(img, 0, 0);
+    rp._img = img;
+  }
+  rp.hidden = false;
+  const ago = `${Math.round((Date.now() - t) / 1000)} s ago`;
+  $('#vstatus').textContent = `Replay · ${ago}`;
+  $('#vago').textContent = ago;
+}
+function goLive() {
+  replay.at = null;
+  rp.hidden = true;
+  scrub.value = scrub.max;
+  $('#vago').textContent = '';
+  if (lastCheck) liveStatus();
+}
+scrub.addEventListener('input', () => showReplay(+scrub.value));
+$('#vlive').addEventListener('click', goLive);
+
 // ---- streams: YouTube's player, loaded the first time a stream opens ----
 let ytLoading = null, player = null, playing = null;
 function loadYouTube() {
@@ -526,6 +588,8 @@ function openViewer(id) {
   $('#vstar').setAttribute('aria-pressed', state.fav.has(c.id));
   $('#vmaplink').href = `https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lng}`;
   clearStage();
+  clearReplay();
+  lastCheck = '';
   stopStream();
   playing = null;
   clearInterval(vtimer);
@@ -561,9 +625,10 @@ function viewerFrame() {
     note.hidden = ok;
     if (!ok) note.textContent = 'No signal, retrying…';
     const time = new Date().toLocaleTimeString([], {hour: 'numeric', minute: '2-digit', second: '2-digit'});
-    $('#vstatus').innerHTML = ok
-      ? `<span class="live"></span>Live · checked ${esc(time)} · ${esc(state.open.area)}`
-      : `<span class="live off"></span>No signal at ${esc(time)}, retrying`;
+    if (ok) { lastCheck = time; addReplay(stage.querySelector(':scope > img')); }
+    if (replay.at !== null) return; // replaying: the status line describes the picture on screen
+    if (ok) liveStatus();
+    else $('#vstatus').innerHTML = `<span class="live off"></span>No signal at ${esc(time)}, retrying`;
   });
 }
 
@@ -579,6 +644,7 @@ dlg.addEventListener('close', () => {
   clearInterval(vtimer);
   state.open = null;
   clearStage();
+  clearReplay();
   stopStream();
   playing = null;
   dlg.classList.remove('stream');

@@ -13,7 +13,7 @@ Watch New York City's ~980 public NYC DOT traffic cameras live, in your browser.
 In the big viewer, swipe the picture left or right to change cameras. **Near me** asks for your location the first time you tap it.
 
 - **Grid**: a wall of live cameras with their names on the pictures (edge to edge on phones). Only the ones on screen refresh: every 5 s to 1 min, or **Live** every second. Live uses about 60 MB an hour for each camera on screen.
-- **Viewer**: tap any camera for a big view that checks for a new picture every second. NYC DOT posts one about every 2 seconds, and the viewer uses about 60 MB an hour. Opening a camera or swiping to the next one shows its latest picture instantly (the viewer loads the cameras on either side ahead of time). Swipe, or use ← →, to flip through cameras, and Esc to close. It also has an "Open in Google Maps" link, and a full-screen button on browsers that allow it.
+- **Viewer**: tap any camera for a big view that checks for a new picture every second. NYC DOT posts one about every 2 seconds, and the viewer uses about 60 MB an hour. Opening a camera or swiping to the next one shows its latest picture instantly (the viewer loads the cameras on either side ahead of time). Drag the **Replay** slider under the picture to look back over the last minute of the camera you're watching (it records from when you open it), and tap **Live** to come back. Swipe, or use ← →, to flip through cameras, and Esc to close. It also has an "Open in Google Maps" link, and a full-screen button on browsers that allow it.
 - **Streams**: seven official live video streams from EarthCam's YouTube channel: Times Square (two views), Herald Square, the Brooklyn Bridge, the Statue of Liberty, the 9/11 Memorial, and Manhattan from Lincoln Harbor in Weehawken, NJ. They sit in the grid with a red **VIDEO** tag (find them all under **Streams** in Search). The grid shows YouTube's preview picture, which updates every few minutes; the video plays when you open one, muted until you tap for sound. Video uses about 1 GB an hour while open. Streams play from the hosted site or `server.py`, not from a double-clicked `index.html` (YouTube needs a web address).
 - **New Jersey**: 511NJ doesn't offer its cameras to other apps, so Search has a **New Jersey cameras ↗** link that opens 511NJ's own map.
 - **Route**: tap **Route** in the viewer to plan a drive from where you are to that camera.
@@ -69,6 +69,7 @@ node tests/app.test.js "file://$PWD/index.html"      # desktop: grid, search, vi
 node tests/iphone.test.js "file://$PWD/index.html"   # iPhone 13 layout, home-screen tags, swipe
 node tests/route.test.js "file://$PWD/index.html"    # route to a camera (also needs the OSRM service)
 node tests/streams.test.js "file://$PWD/index.html"  # live video streams (YouTube's player is stubbed)
+node tests/replay.test.js "file://$PWD/index.html"   # replay the last minute (fake clock)
 ```
 
 Pass `http://localhost:8000/` (with `server.py` running) or the live site's address instead of the `file://` path to test those. Set `SHOTS=/some/folder` to also save screenshots.
