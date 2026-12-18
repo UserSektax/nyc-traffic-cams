@@ -16,6 +16,11 @@ run(async () => {
     await page.waitForFunction(() => document.querySelectorAll('#grid .tile').length > 0);
     return page;
   }
+  // wait for the message that ends a route attempt, not the "Planning a route…" that starts it
+  const settled = page => page.waitForFunction(() => {
+    const t = document.querySelector('#vmsg').textContent;
+    return t && t !== 'Planning a route…';
+  }, null, { timeout: 15000 });
   async function openCamera(page, name) {
     const id = await camId(page, name);
     await page.evaluate(i => { location.hash = '#cam-' + i; }, id);
@@ -72,7 +77,7 @@ run(async () => {
   const denied = await newPage();
   await openCamera(denied, DEST);
   await denied.click('#vroute');
-  await denied.waitForFunction(() => document.querySelector('#vmsg').textContent.length > 0, null, { timeout: 15000 });
+  await settled(denied);
   check((await denied.textContent('#vmsg')) === 'Location permission was denied.' && await denied.isVisible('#vmsg') && await denied.isHidden('#routebar'),
     'location denied: the viewer says so and no route starts');
   check(denied.errors.length === 0, 'no script errors when location is denied');
@@ -82,9 +87,9 @@ run(async () => {
   await down.route('**/router.project-osrm.org/**', r => r.abort());
   await openCamera(down, DEST);
   await down.click('#vroute');
-  await down.waitForFunction(() => /route/.test(document.querySelector('#vmsg').textContent), null, { timeout: 15000 });
+  await settled(down);
   check((await down.textContent('#vmsg')) === 'Couldn’t plan a route right now.' && await down.isHidden('#routebar'),
-    'routing service down: the viewer says so and the page stays as it was');
+    `routing service down: the viewer says so and the page stays as it was (message: "${await down.textContent('#vmsg')}")`);
 
   await browser.close();
 });
