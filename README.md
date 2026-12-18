@@ -12,8 +12,8 @@ Watch New York City's ~980 public NYC DOT traffic cameras live, in your browser.
 
 In the big viewer, swipe the picture left or right to change cameras. **Near me** asks for your location the first time you tap it.
 
-- **Grid**: a wall of live cameras with their names on the pictures (edge to edge on phones). Only the ones on screen refresh: every 5 s to 1 min, or **Live** every 2 s. Live uses about 30 MB an hour for each camera on screen.
-- **Viewer**: tap any camera for a big view that checks for a new picture every second. NYC DOT posts one about every 2 seconds, and the viewer uses about 60 MB an hour. Swipe, or use ← →, to flip through cameras, and Esc to close. It also has an "Open in Google Maps" link, and a full-screen button on browsers that allow it.
+- **Grid**: a wall of live cameras with their names on the pictures (edge to edge on phones). Only the ones on screen refresh: every 5 s to 1 min, or **Live** every second. Live uses about 60 MB an hour for each camera on screen.
+- **Viewer**: tap any camera for a big view that checks for a new picture every second. NYC DOT posts one about every 2 seconds, and the viewer uses about 60 MB an hour. Opening a camera or swiping to the next one shows its latest picture instantly (the viewer loads the cameras on either side ahead of time). Swipe, or use ← →, to flip through cameras, and Esc to close. It also has an "Open in Google Maps" link, and a full-screen button on browsers that allow it.
 - **Route**: tap **Route** in the viewer to plan a drive from where you are to that camera.
   - It shows the distance, the drive time without traffic, and every camera within about a block of the way, in driving order. Flip through them in the viewer to see the traffic yourself, or tap **Show on map** to see the route line.
   - **Drive in Apple Maps** opens turn-by-turn directions with live traffic.

@@ -147,7 +147,7 @@ dialog::backdrop{background:rgb(0 0 0/.82)}
   <div id="setPanel" class="panel" hidden>
     <label for="rate">Refresh
       <select id="rate">
-        <option value="2">Live · 2 sec</option>
+        <option value="1">Live · 1 sec</option>
         <option value="5">5 sec</option>
         <option value="10">10 sec</option>
         <option value="30">30 sec</option>
@@ -162,7 +162,7 @@ dialog::backdrop{background:rgb(0 0 0/.82)}
         <option value="l">Large</option>
       </select>
     </label>
-    <p id="datanote">Live uses about 30 MB an hour for each camera on screen. The big viewer uses about 60 MB an hour.</p>
+    <p id="datanote">Live uses about 60 MB an hour for each camera on screen. The big viewer uses about 60 MB an hour.</p>
   </div>
   <p id="filterline" hidden><span id="filtertext"></span><button type="button" id="clear">Clear</button></p>
   <div id="routebar" hidden>
@@ -235,7 +235,7 @@ const saved = (() => { try { return JSON.parse(localStorage.getItem('nyc-cams'))
 const state = {
   cams: [], byId: new Map(), list: [],
   filter: 'all', q: '', here: null, open: null,
-  rate: Number.isFinite(saved.rate) ? saved.rate : 10,
+  rate: saved.rate === 2 ? 1 : Number.isFinite(saved.rate) ? saved.rate : 10, // Live used to be every 2 s
   size: saved.size || 'm',
   view: saved.view === 'map' ? 'map' : 'grid',
   fav: new Set(Array.isArray(saved.fav) ? saved.fav : []),

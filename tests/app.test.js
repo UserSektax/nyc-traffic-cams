@@ -135,16 +135,16 @@ run(async () => {
 
   // Live grid refresh
   await page.click('#setBtn');
-  const note = 'Live uses about 30 MB an hour for each camera on screen. The big viewer uses about 60 MB an hour.';
+  const note = 'Live uses about 60 MB an hour for each camera on screen. The big viewer uses about 60 MB an hour.';
   check((await page.textContent('#datanote')).trim() === note, 'settings show how much data Live uses');
-  await page.selectOption('#rate', '2');
+  await page.selectOption('#rate', '1');
   const firstId = await page.locator('#grid .tile').first().getAttribute('data-id');
   let tileReqs = 0;
   const countTile = r => { if (r.url().includes(firstId + '/image?t=')) tileReqs++; };
   page.on('request', countTile);
   await page.waitForTimeout(5000);
   page.off('request', countTile);
-  check(tileReqs >= 2, `Live grid refreshes on-screen cameras every 2s (${tileReqs} in 5s)`);
+  check(tileReqs >= 4, `Live grid refreshes on-screen cameras every second (${tileReqs} in 5s)`);
   await page.selectOption('#rate', '10');
   await page.click('#setBtn');
 
