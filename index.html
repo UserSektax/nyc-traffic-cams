@@ -48,6 +48,7 @@ h1{margin:0;flex:1;font-size:clamp(24px,3vw,32px);line-height:1.05;font-weight:7
 #setPanel label{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:14px}
 select,#near,#clear{height:44px;padding:0 12px;background:var(--field);border:1px solid var(--line);border-radius:8px;font-size:16px}
 #near[aria-pressed=true]{background:#fff;color:#000;font-weight:700}
+#datanote{flex-basis:100%;margin:0;color:var(--mute);font-size:14px}
 #filterline{display:flex;align-items:center;gap:10px;margin:8px 0 0;color:var(--mute);font-size:15px}
 #filtertext{flex:1}
 #msg{margin:8px 0 0;color:var(--yellow);font-size:14px}
@@ -139,6 +140,7 @@ dialog::backdrop{background:rgb(0 0 0/.82)}
   <div id="setPanel" class="panel" hidden>
     <label for="rate">Refresh
       <select id="rate">
+        <option value="2">Live · 2 sec</option>
         <option value="5">5 sec</option>
         <option value="10">10 sec</option>
         <option value="30">30 sec</option>
@@ -153,6 +155,7 @@ dialog::backdrop{background:rgb(0 0 0/.82)}
         <option value="l">Large</option>
       </select>
     </label>
+    <p id="datanote">Live uses about 30 MB an hour for each camera on screen. The big viewer uses about 60 MB an hour.</p>
   </div>
   <p id="filterline" hidden><span id="filtertext"></span><button type="button" id="clear">Clear</button></p>
   <p id="msg" role="status"></p>
@@ -200,7 +203,7 @@ const BOROUGHS = {
   'Staten Island': ['SI', '#ff6319'],
 };
 const imageUrl = id => `https://webcams.nyctmc.org/api/cameras/${encodeURIComponent(id)}/image`;
-const VIEWER_MS = 2000;
+const VIEWER_MS = 1000; // NYC posts a new picture about every 2 s; checking every 1 s shows it sooner
 const LEAFLET = {
   css: ['https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY='],
   js: ['https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo='],
@@ -421,7 +424,7 @@ function viewerFrame() {
     if (!ok) note.textContent = 'No signal, retrying…';
     const time = new Date().toLocaleTimeString([], {hour: 'numeric', minute: '2-digit', second: '2-digit'});
     $('#vstatus').innerHTML = ok
-      ? `<span class="live"></span>Live · updated ${esc(time)} · ${esc(state.open.area)}`
+      ? `<span class="live"></span>Live · checked ${esc(time)} · ${esc(state.open.area)}`
       : `<span class="live off"></span>No signal at ${esc(time)}, retrying`;
   });
 }

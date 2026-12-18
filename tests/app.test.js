@@ -54,6 +54,13 @@ run(async () => {
   await page.waitForFunction(() => document.querySelector('#viewer').open && document.querySelector('#vstage img')?.naturalWidth > 0, null, { timeout: 20000 });
   check(true, `viewer opens with live image for "${first}"`);
   check(/^#cam-/.test(await page.evaluate(() => location.hash)), 'viewer sets a shareable #cam- link');
+  let viewerReqs = 0;
+  const countViewer = r => { if (r.url().includes('/image?t=')) viewerReqs++; };
+  page.on('request', countViewer);
+  await page.waitForTimeout(5000);
+  page.off('request', countViewer);
+  check(viewerReqs >= 4 && viewerReqs <= 7, `viewer checks for a new picture every second (${viewerReqs} checks in 5s)`);
+  check(/^Live · checked /.test(await page.textContent('#vstatus')), `status says when it last checked ("${(await page.textContent('#vstatus')).trim()}")`);
   const src1 = await page.getAttribute('#vstage img', 'src');
   await page.waitForTimeout(4500);
   check(src1 !== (await page.getAttribute('#vstage img', 'src')), 'viewer keeps swapping in fresh pictures');
@@ -62,6 +69,12 @@ run(async () => {
   await page.waitForTimeout(300);
   const second = await page.textContent('#vname');
   check(second !== first, `→ key goes to the next camera ("${second}")`);
+  for (let i = 0; i < 3; i++) { await page.keyboard.press('ArrowRight'); await page.waitForTimeout(150); }
+  await page.waitForTimeout(3000);
+  const shownId = await page.evaluate(() => decodeURIComponent(location.hash.slice(5)));
+  check((await page.getAttribute('#vstage img', 'src')).includes(shownId), 'after quick switching, the picture belongs to the camera named');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft');
+  await page.waitForTimeout(300);
   await page.click('#vstar');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(200);
@@ -82,6 +95,21 @@ run(async () => {
     'empty Saved explains how to save a camera');
   await page.click('#savedBtn');
   check((await count()) === total, 'Saved toggles back to every camera');
+
+  // Live grid refresh
+  await page.click('#setBtn');
+  const note = 'Live uses about 30 MB an hour for each camera on screen. The big viewer uses about 60 MB an hour.';
+  check((await page.textContent('#datanote')).trim() === note, 'settings show how much data Live uses');
+  await page.selectOption('#rate', '2');
+  const firstId = await page.locator('#grid .tile').first().getAttribute('data-id');
+  let tileReqs = 0;
+  const countTile = r => { if (r.url().includes(firstId + '/image?t=')) tileReqs++; };
+  page.on('request', countTile);
+  await page.waitForTimeout(5000);
+  page.off('request', countTile);
+  check(tileReqs >= 2, `Live grid refreshes on-screen cameras every 2s (${tileReqs} in 5s)`);
+  await page.selectOption('#rate', '10');
+  await page.click('#setBtn');
 
   // map
   await page.click('#viewBtn');
