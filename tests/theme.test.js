@@ -150,6 +150,49 @@ run(async () => {
   await rm.waitForFunction(() => document.querySelector('#viewer').open);
   check(await css(rm, '#vstage', 'animationName', '::after') === 'none', 'no scan line for people who turn off motion');
 
+  // --- map ---
+  // Pixels of one colour (each channel within 12) drawn on the map's pin canvas: how many, and their bounding box.
+  const pinPixels = (page, [r, g, b]) => page.evaluate(([r, g, b]) => {
+    const cv = document.querySelector('#map .leaflet-overlay-pane canvas');
+    const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+    const near = i => d[i + 3] > 200 && Math.abs(d[i] - r) <= 12 && Math.abs(d[i + 1] - g) <= 12 && Math.abs(d[i + 2] - b) <= 12;
+    let n = 0, x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+    for (let y = 0; y < cv.height; y++) for (let x = 0; x < cv.width; x++) if (near((y * cv.width + x) * 4)) {
+      n++; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+    }
+    const corners = n ? [[x0 + 1, y0 + 1], [x1 - 1, y0 + 1], [x0 + 1, y1 - 1], [x1 - 1, y1 - 1]].every(([x, y]) => near((y * cv.width + x) * 4)) : false;
+    return { n, w: x1 - x0 + 1, h: y1 - y0 + 1, corners };
+  }, [r, g, b]);
+  const showMap = async page => {
+    await page.click('#viewBtn');
+    await page.waitForSelector('#map img.leaflet-tile', { timeout: 20000 });
+    await page.waitForSelector('#map .leaflet-overlay-pane canvas');
+    await page.waitForTimeout(600);
+  };
+
+  const m = await newPage({ width: 1280, height: 860 });
+  await openSearch(m);
+  let single = null;
+  for (const name of await m.evaluate(() => window.NYC_CAMERAS.cameras.filter(c => c.area === 'Manhattan').slice(0, 40).map(c => c.name))) {
+    await m.fill('#q', name);
+    await m.waitForTimeout(400);
+    if ((await m.locator('#grid .tile').count()) === 1) { single = name; break; }
+  }
+  check(!!single, `found a search that leaves one Manhattan camera (${single})`);
+  await showMap(m);
+  check((await m.$$eval('#map img.leaflet-tile', ts => ts.map(t => t.src))).some(u => u.includes('World_Light_Gray_Base')), 'the map uses the light gray base map');
+  check((await css(m, '#map .leaflet-tile-pane', 'filter')).includes('sepia') && await css(m, '#map', 'backgroundColor') === BG,
+    'the map is tinted to parchment');
+  const pin = await pinPixels(m, [59, 56, 48]);
+  check(pin.n > 20 && pin.corners && Math.abs(pin.w - pin.h) <= 1, `a camera pin is a charcoal square (${JSON.stringify(pin)})`);
+
+  const ms = await newPage({ width: 1280, height: 860 });
+  await openSearch(ms);
+  await ms.click('#chips [data-filter=streams]');
+  await showMap(ms);
+  const red = await pinPixels(ms, [138, 46, 31]);
+  check(red.n > 20, `stream pins are red (${red.n} red pixels)`);
+
   const fonts = pages.flatMap(p => p.urls).filter(u => /\.(woff2?|ttf|otf)(\?|$)/.test(u));
   check(fonts.length === 0, 'no font downloads' + (fonts.length ? ': ' + fonts.join(' ') : ''));
   const errs = pages.flatMap(p => p.errors);
