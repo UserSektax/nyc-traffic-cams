@@ -3,7 +3,7 @@
 //   node tests/lights.test.js file://$PWD/index.html
 const fs = require('fs');
 const path = require('path');
-const { BASE, devices, launch, check, run, trackErrors, openSearch, makeJpeg, lightsSetup } = require('./lib');
+const { BASE, devices, launch, check, run, trackErrors, openSearch, makeJpeg, fakeYouTube, lightsSetup } = require('./lib');
 
 const FX = path.join(__dirname, 'fixtures', 'lights');
 const fixtures = JSON.parse(fs.readFileSync(path.join(FX, 'index.json'), 'utf8'));
@@ -24,6 +24,30 @@ async function reaches(page, sel, color, ms = 8000) {
     return true;
   } catch { return false; }
 }
+// Waits until the element's text is `text`; true if it got there in time.
+async function textReaches(page, sel, text, ms = 6000) {
+  try {
+    await page.waitForFunction(([s, t]) => document.querySelector(s)?.textContent === t, [sel, text], { timeout: ms });
+    return true;
+  } catch { return false; }
+}
+// Pixels of the map (not the page around it) within ±10 per channel of [r, g, b].
+async function mapPixels(page, [r, g, b]) {
+  const png = await page.locator('#map').screenshot();
+  return page.evaluate(async ([b64, r, g, b]) => {
+    const img = new Image();
+    img.src = 'data:image/png;base64,' + b64;
+    await img.decode();
+    const cv = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height });
+    const x = cv.getContext('2d');
+    x.drawImage(img, 0, 0);
+    const d = x.getImageData(0, 0, cv.width, cv.height).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - r) <= 10 && Math.abs(d[i + 1] - g) <= 10 && Math.abs(d[i + 2] - b) <= 10) n++;
+    return n;
+  }, [png.toString('base64'), r, g, b]);
+}
+const PIN_RED = [236, 74, 44], PIN_GREEN = [63, 191, 95];
 async function showLights(page) {
   await openSearch(page);
   await page.click('[data-filter=lights]');
@@ -52,7 +76,11 @@ run(async () => {
     await page.waitForTimeout(5000);
     await openSearch(page);
     check(!(await page.$('[data-filter=lights]')), 'feature off without a relay: no Lights chip');
-    check(!(await page.$('.sig')), 'feature off without a relay: no light squares');
+    check(!(await page.$('#grid .sig, #chips .sig')), 'feature off without a relay: no light squares');
+    await page.evaluate(id => { location.hash = '#cam-' + id; }, R);
+    await page.waitForFunction(() => document.querySelector('#viewer').open);
+    await page.waitForTimeout(3000);
+    check(!(await page.isVisible('#vlight')) && await page.$eval('#vland .sig', e => e.hidden), 'feature off without a relay: no light line in the viewer');
     check(requests.length === 0, 'feature off without a relay: nothing asked of a relay');
     await ctx.close();
   }
@@ -156,6 +184,112 @@ run(async () => {
     const last = await page.$$eval('.tile', ts => ts[ts.length - 1].dataset.id);
     await page.waitForTimeout(9000);
     check(requests.length > 0 && !requests.includes(last), `only tiles on screen are read (${requests.length} reads, none for the last tile)`);
+    await ctx.close();
+  }
+
+  // ---- the viewer ----
+  const VNOTE = 'Read from the camera picture, about 2 s behind';
+  const STREAM = 'yt-ZYQlLQHz2Mg';
+  {
+    const vp = { [R]: pic(fixture(R, 'red')), [G]: pic(fixture(G, 'green')) };
+    const { ctx, page, requests } = await open({ pictures: vp });
+    await fakeYouTube(ctx);
+    const dir = await page.evaluate(id => window.NYC_LIGHTS.lights.find(l => l.id === id).dir, R);
+    await page.click(`.tile[data-id="${R}"] .shot`);
+    await page.waitForFunction(() => document.querySelector('#viewer').open);
+    const red = await textReaches(page, '#vlcolor', 'Red');
+    check(await page.isVisible('#vlight') && red && await page.textContent('#vldir') === dir &&
+      (await page.textContent('#vlight small')).trim() === VNOTE && await page.getAttribute('#vlight .sig', 'data-light') === 'red',
+      `viewer shows the light, its direction and the note (${await page.textContent('#vlight')})`);
+
+    requests.length = 0;
+    await page.waitForTimeout(7000);
+    const n = requests.filter(id => id === R).length;
+    check(n >= 3, `viewer reads about every 2 s (${n} in 7 s)`);
+
+    vp[R] = pic(fixture(R, 'green'));
+    check(await textReaches(page, '#vlcolor', 'Green') && await page.getAttribute('#vlight .sig', 'aria-label') === 'Light: green',
+      'viewer line follows a change');
+
+    // A camera with no light, and a stream: no light line.
+    const order = await page.$$eval('#grid .tile', ts => ts.map(t => t.dataset.id));
+    const isLight = id => lightIds.includes(id);
+    const plain = order.find(id => !isLight(id) && !id.startsWith('yt-'));
+    await page.evaluate(id => { location.hash = '#cam-' + id; }, plain);
+    await page.waitForFunction(id => document.querySelector('#vname').textContent === window.NYC_CAMERAS.cameras.find(c => c.id === id).name, plain);
+    const plainHidden = !(await page.isVisible('#vlight'));
+    await page.evaluate(id => { location.hash = '#cam-' + id; }, STREAM);
+    await page.waitForFunction(() => document.querySelector('#viewer').classList.contains('stream'));
+    check(plainHidden && !(await page.isVisible('#vlight')), 'viewer line hides for other cameras and for streams');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(500);
+
+    // A reading that lands after the viewer moved on must not paint the next camera.
+    const i = order.indexOf(R);
+    const [key, next] = !isLight(order[i + 1]) ? ['ArrowRight', order[i + 1]] : ['ArrowLeft', order[i - 1]];
+    const late = pic(fixture(R, 'red'));
+    vp[R] = () => new Promise(res => setTimeout(() => res({ status: 200, body: late, contentType: 'image/jpeg' }), 3000));
+    await page.waitForTimeout(2500); // any earlier reading of R has finished
+    await page.evaluate(id => { location.hash = '#cam-' + id; }, R);
+    await page.waitForFunction(() => document.querySelector('#viewer').open);
+    await page.waitForTimeout(200);
+    await page.keyboard.press(key);
+    await page.waitForFunction(id => document.querySelector('#vname').textContent === window.NYC_CAMERAS.cameras.find(c => c.id === id).name, next);
+    const movedHidden = !(await page.isVisible('#vlight'));
+    await page.evaluate(id => { location.hash = '#cam-' + id; }, G);
+    const seen = new Set();
+    for (let t = 0; t < 20; t++) { seen.add(await page.textContent('#vlcolor')); await page.waitForTimeout(200); }
+    check(movedHidden && !seen.has('Red') && seen.has('Green'), `a late reading doesn't paint the next camera (saw ${[...seen].join(', ')})`);
+    check(await page.getAttribute(sig(R), 'data-light') === 'red', '…though it still paints its own camera’s square');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(500);
+
+    // Replay: the live light must not sit beside an old picture.
+    vp[R] = pic(fixture(R, 'red'));
+    await page.evaluate(id => { location.hash = '#cam-' + id; }, R);
+    await page.waitForFunction(() => !document.querySelector('#vreplay').hidden, null, { timeout: 15000 });
+    await page.evaluate(() => { const r = document.querySelector('#vscrub'); r.value = 0; r.dispatchEvent(new Event('input', { bubbles: true })); });
+    const replayHidden = !(await page.isVisible('#vlight'));
+    await page.click('#vlive');
+    check(replayHidden && await page.isVisible('#vlight'), 'replay hides the live light; Live brings it back');
+    await ctx.close();
+  }
+
+  // ---- phone turned sideways: the light sits on the picture ----
+  {
+    const { ctx, page } = await open({ pictures: { [R]: pic(fixture(R, 'red')) } }, { viewport: { width: 844, height: 390 } });
+    await page.evaluate(id => { location.hash = '#cam-' + id; }, R);
+    check(await reaches(page, '#vland .sig', 'red', 6000) && await page.isVisible('#vland .sig'), 'landscape shows the light on the picture');
+    await ctx.close();
+  }
+
+  // ---- map pins take the light's colour ----
+  {
+    const GREEN_ALL = await makeJpeg(browser, 'rgb(40,220,120)');
+    const p = Object.fromEntries(lightIds.map(id => [id, RED_ALL]));
+    const { ctx, page } = await open({ pictures: p, live: true });
+    await showLights(page);
+    await page.click('#viewBtn');
+    await page.waitForSelector('#map .leaflet-overlay-pane canvas', { timeout: 20000 });
+    await page.waitForTimeout(8000);
+    const reds = await mapPixels(page, PIN_RED);
+    check(reds >= 20, `map pins take the light's colour (${reds} red pixels)`);
+    for (const id of lightIds) p[id] = GREEN_ALL;
+    let r2 = reds, g2 = 0;
+    for (let t = 0; t < 18 && !(r2 < 20 && g2 >= 20); t++) {
+      await page.waitForTimeout(500);
+      [r2, g2] = [await mapPixels(page, PIN_RED), await mapPixels(page, PIN_GREEN)];
+    }
+    check(r2 < 20 && g2 >= 20, `…and change with it (${r2} red, ${g2} green pixels)`);
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await open({ relay: '' });
+    await page.click('#viewBtn');
+    await page.waitForSelector('#map .leaflet-overlay-pane canvas', { timeout: 20000 });
+    await page.waitForTimeout(3000);
+    const reds = await mapPixels(page, PIN_RED);
+    check(reds === 0, `map pins stay ink with the feature off (${reds} red pixels)`);
     await ctx.close();
   }
 

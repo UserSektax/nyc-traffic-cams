@@ -97,6 +97,11 @@ a.tool{color:var(--ink);text-decoration:none}
 .sig[data-light=yellow] i:nth-child(2),.sig[data-light=all] i:nth-child(2){background:var(--sig-yellow)}
 .sig[data-light=green] i:nth-child(3),.sig[data-light=all] i:nth-child(3){background:var(--sig-green)}
 #lightnote{margin:6px 0 0;color:var(--mute);font-size:14px}
+#vlight{order:-1;flex-basis:100%;margin:0;color:var(--ink)} /* its own line, under the status */
+#vlight .sig{vertical-align:middle;margin-right:8px}
+#vlight .sig i{width:7px;height:7px}
+#vldir{margin-right:10px}
+#vlight small{display:inline-block;color:var(--mute);font-size:12px;white-space:nowrap} /* wraps as one piece */
 
 #map{height:calc(100dvh - 200px);min-height:420px;background:var(--bg)}
 #map p{padding:48px 16px;text-align:center;color:var(--mute)}
@@ -178,6 +183,8 @@ dialog.stream #vyt{display:inline}
 }
 @media (max-width:380px){h1{font-size:14px}} /* small phones (SE, mini): the whole name still fits */
 #vland{display:none}
+#vland .sig{position:absolute;top:calc(8px + var(--st));left:calc(8px + var(--sl));gap:2px;padding:3px}
+#vland .sig i{width:10px;height:10px}
 /* phone turned sideways: pictures fill the screen; a stream keeps a slim bar above the video (nothing may sit on it) */
 @media (orientation:landscape) and (max-height:500px){
   dialog{width:100vw;height:100dvh;max-height:100dvh;border-radius:0;padding:0;overflow:hidden}
@@ -277,7 +284,7 @@ dialog.stream #vyt{display:inline}
     <span class="note">Loading…</span>
     <button type="button" id="vprev" class="nav" aria-label="Previous camera">‹</button>
     <button type="button" id="vnext" class="nav" aria-label="Next camera">›</button>
-    <div id="vland"><span id="vlname"></span><button type="button" id="vlclose" aria-label="Close">✕</button></div>
+    <div id="vland"><span hidden class="sig" data-light="unknown" role="img" aria-label="Light: can’t tell"><i></i><i></i><i></i></span><span id="vlname"></span><button type="button" id="vlclose" aria-label="Close">✕</button></div>
   </div>
   <div id="vreplay" hidden>
     <label for="vscrub">Replay</label>
@@ -289,6 +296,7 @@ dialog.stream #vyt{display:inline}
     <button type="button" id="vprev2" class="icon" aria-label="Previous">‹</button>
     <button type="button" id="vnext2" class="icon" aria-label="Next">›</button>
     <span id="vstatus"></span>
+    <p id="vlight" hidden><span class="sig" data-light="unknown" role="img" aria-label="Light: can’t tell"><i></i><i></i><i></i></span><b id="vlcolor">Can’t tell</b> · <span id="vldir"></span><small>Read from the camera picture, about 2 s behind</small></p>
     <div class="vacts">
       <button type="button" id="vtour" class="tool" aria-pressed="false">▶ Tour</button>
       <button type="button" id="vroute" class="tool">Route</button>
@@ -549,6 +557,9 @@ const lightState = new Map(); // camera id -> 'red' | 'yellow' | 'green' | 'unkn
 const lightAt = new Map();    // camera id -> when its last reading started
 const inflight = new Set();
 const LIGHT_LABEL = {red: 'red', yellow: 'yellow', green: 'green', unknown: 'can’t tell'};
+const LIGHT_WORD = {red: 'Red', yellow: 'Yellow', green: 'Green', unknown: 'Can’t tell'};
+const SIG = {red: '#ec4a2c', yellow: '#f2b630', green: '#3fbf5f'}; // map pin fills; unknown keeps the usual ink
+const pins = new Map();       // camera id -> its map pin, while the map shows it
 const relayBase = () => String(window.NYC_LIGHTS?.relay || '');
 const lightsOn = () => !!relayBase() && LIGHTS.size > 0;
 const lightEvery = () => Math.max(state.rate * 1000, LIGHT_TILE_MS);
@@ -571,6 +582,8 @@ function setLight(id, color) {
     el.dataset.light = color;
     el.setAttribute('aria-label', `Light: ${LIGHT_LABEL[color]}`);
   }
+  if (state.open?.id === id) $('#vlcolor').textContent = LIGHT_WORD[color];
+  pins.get(id)?.setStyle({fillColor: SIG[color] || '#3b3830'});
 }
 // Counts lamp-coloured pixels in the light's box; the clear winner is the colour, else 'unknown'.
 // (A pixel can count as both red and amber; the winner needs at least 2 pixels and twice the runner-up.)
@@ -617,15 +630,49 @@ function lightRead(id) {
   lightAt.set(id, Date.now());
   readLight(id).then(color => { inflight.delete(id); setLight(id, color); });
 }
-// Light tiles on screen whose reading is due. Nothing while the tab is hidden, Refresh is Paused or the viewer is open.
+const lightDue = id => Date.now() - (lightAt.get(id) || 0) >= lightEvery() - 500;
+// Nothing is read while the tab is hidden, Refresh is Paused or the viewer is open (it reads its own camera).
+const lightIdle = () => document.hidden || !lightsOn() || !state.rate || state.open;
+// Light tiles on screen whose reading is due.
 function tileLights(tiles) {
-  if (document.hidden || !lightsOn() || !state.rate || state.open || state.view !== 'grid') return;
+  if (lightIdle() || state.view !== 'grid') return;
   for (const t of tiles) {
     const id = t.dataset.id;
-    if (LIGHTS.has(id) && t.isConnected && Date.now() - (lightAt.get(id) || 0) >= lightEvery() - 500) lightRead(id);
+    if (LIGHTS.has(id) && t.isConnected && lightDue(id)) lightRead(id);
   }
 }
-function lightTick() { tileLights(visible); }
+// Light pins inside the part of the map on screen whose reading is due.
+function pinLights() {
+  if (lightIdle() || state.view !== 'map' || !map) return;
+  const view = map.getBounds();
+  for (const id of pins.keys()) {
+    const c = state.byId.get(id);
+    if (view.contains([c.lat, c.lng]) && lightDue(id)) lightRead(id);
+  }
+}
+function lightTick() { if (state.view === 'map') pinLights(); else tileLights(visible); }
+// The open camera's light, every LIGHT_VIEWER_MS whatever the Refresh setting. A reading that lands after the
+// viewer moved on paints only that camera's squares (setLight matches data-for), never the new camera's line.
+let ltimer = null;
+function viewerLight() {
+  if (document.hidden || !state.open || !LIGHTS.has(state.open.id)) return;
+  lightRead(state.open.id);
+}
+const viewerLit = () => !!state.open && lightsOn() && LIGHTS.has(state.open.id);
+function showViewerLight(c) {
+  clearInterval(ltimer);
+  const lit = viewerLit();
+  for (const el of document.querySelectorAll('#vlight .sig, #vland .sig')) {
+    if (lit) el.dataset.for = c.id; else el.removeAttribute('data-for');
+  }
+  $('#vland .sig').hidden = !lit;
+  $('#vlight').hidden = !lit;
+  if (!lit) return;
+  $('#vldir').textContent = LIGHTS.get(c.id).dir;
+  setLight(c.id, lightState.get(c.id) || 'unknown');
+  viewerLight();
+  ltimer = setInterval(viewerLight, LIGHT_VIEWER_MS);
+}
 
 // ---- viewer ----
 const dlg = $('#viewer'), stage = $('#vstage');
@@ -698,6 +745,7 @@ function showReplay(i) {
     rp._img = img;
   }
   rp.hidden = false;
+  $('#vlight').hidden = true; // the live light must not sit beside an old picture
   const ago = `${Math.round((Date.now() - t) / 1000)} s ago`;
   $('#vstatus').textContent = `Replay · ${ago}`;
   $('#vago').textContent = ago;
@@ -707,6 +755,7 @@ function goLive() {
   rp.hidden = true;
   scrub.value = scrub.max;
   $('#vago').textContent = '';
+  $('#vlight').hidden = !viewerLit();
   if (lastCheck) liveStatus();
 }
 scrub.addEventListener('input', () => showReplay(+scrub.value));
@@ -769,6 +818,7 @@ function openViewer(id) {
   stopStream();
   playing = null;
   clearInterval(vtimer);
+  showViewerLight(c);
   const stream = isStream(c);
   dlg.classList.toggle('stream', stream);
   const note = stage.querySelector('.note');
@@ -856,6 +906,7 @@ dlg.addEventListener('close', () => {
   if (dlg.open) return; // the close event arrives a moment late: a camera may already have opened again
   const closed = state.open?.id;
   clearInterval(vtimer);
+  clearInterval(ltimer);
   state.open = null;
   clearStage();
   clearReplay();
@@ -866,6 +917,7 @@ dlg.addEventListener('close', () => {
   if (location.hash === `#cam-${closed}`) history.replaceState(null, '', location.pathname + location.search);
   if (listChanged) { listChanged = false; refresh(); }
   tick();
+  lightTick();
 });
 dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
 dlg.addEventListener('keydown', e => {
@@ -936,6 +988,7 @@ async function showMap() {
     L.tileLayer(esri('World_Light_Gray_Base'), {...tiles, attribution: 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors'}).addTo(map);
     L.tileLayer(esri('World_Light_Gray_Reference'), tiles).addTo(map); // street names
     markers = L.layerGroup().addTo(map);
+    map.on('moveend', lightTick); // pins that came into view get read
   }
   map.invalidateSize();
   drawMarkers();
@@ -962,13 +1015,19 @@ function squareMarker(latlng, options) {
 function drawMarkers() {
   if (!map) return;
   markers.clearLayers();
+  pins.clear();
+  const lit = lightsOn();
   for (const c of state.list) {
-    squareMarker([c.lat, c.lng], isStream(c) ? {radius: 8, weight: 2, color: '#e4dfca', fillColor: '#8a2e1f', fillOpacity: 1}
+    const light = lit && LIGHTS.has(c.id);
+    const pin = squareMarker([c.lat, c.lng], isStream(c) ? {radius: 8, weight: 2, color: '#e4dfca', fillColor: '#8a2e1f', fillOpacity: 1}
+      : light ? {radius: 7, weight: 2, color: '#e4dfca', fillColor: SIG[lightState.get(c.id)] || '#3b3830', fillOpacity: 1}
       : {radius: 6, weight: 1.5, color: '#e4dfca', fillColor: '#3b3830', fillOpacity: 1})
       .bindTooltip(esc(c.name), {direction: 'top', offset: [0, -6]})
       .on('click', () => openViewer(c.id))
       .addTo(markers);
+    if (light) pins.set(c.id, pin);
   }
+  pinLights(); // the first reading of pins now on screen
   if (routeLine) { routeLine.remove(); routeLine = null; }
   if (state.route) {
     routeLine = L.polyline(state.route.coords, {renderer: routeRenderer ||= L.svg(), className: 'route-line', color: '#8a2e1f', weight: 5, opacity: .9, interactive: false}).addTo(map);
