@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NYC traffic cams</title>
+<meta name="description" content="Watch New York City's public NYC DOT traffic cameras live: a searchable camera wall and map covering all five boroughs.">
+<style>
+:root{color-scheme:dark;--bg:#0d0e10;--panel:#17191d;--field:#1d2025;--line:#30343b;--ink:#f4f4f2;--mute:#a3a7ae;--yellow:#fccc0a;--red:#ee352e;--tile:260px}
+body[data-size=s]{--tile:180px}body[data-size=l]{--tile:400px}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Helvetica Neue",Helvetica,Arial,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
+a{color:var(--ink)}
+
+header{position:sticky;top:0;z-index:1000;background:#000;padding:12px 16px 14px;border-bottom:1px solid var(--line)}
+header::before{content:"";display:block;height:2px;background:#fff;margin-bottom:12px}
+.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px}
+h1{margin:0;font-size:clamp(28px,4vw,40px);line-height:1.05;font-weight:700;letter-spacing:-.01em}
+#count{color:var(--mute);font-size:15px;flex:1}
+.views{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;align-self:center}
+.views button{border:0;background:none;padding:0 18px;height:40px}
+.views button[aria-pressed=true]{background:#fff;color:#000;font-weight:700}
+
+.controls{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;align-items:center}
+#q{flex:1 1 260px;height:44px;padding:0 14px;background:var(--field);border:1px solid var(--line);border-radius:8px;font-size:16px}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:0 1 auto}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;display:flex;align-items:center;gap:7px;height:44px;padding:0 14px 0 8px;border:1px solid var(--line);border-radius:999px;background:var(--field);white-space:nowrap}
+.chips button.plain{padding-left:14px}
+.chips button[aria-pressed=true]{background:#fff;color:#000;border-color:#fff;font-weight:700}
+.chips small{color:var(--mute);font-size:13px}
+.chips button[aria-pressed=true] small{color:#444}
+.opts{display:flex;gap:10px;flex-wrap:wrap}
+.opts label{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:14px}
+select,#near{height:44px;padding:0 10px;background:var(--field);border:1px solid var(--line);border-radius:8px;font-size:16px}
+#near[aria-pressed=true]{background:#fff;color:#000;font-weight:700}
+#msg{margin:8px 0 0;color:var(--yellow);font-size:14px;min-height:0}
+#msg:empty{display:none}
+
+.bullet{flex:none;display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;color:#fff;font-weight:700;font-size:12px;letter-spacing:-.02em}
+.star-ico{color:var(--yellow);font-size:18px;line-height:1}
+
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(var(--tile),100%),1fr));gap:12px;padding:16px}
+.tile{background:var(--panel);border-radius:10px;overflow:hidden;border:1px solid #22252a}
+.shot{position:relative;display:block;width:100%;aspect-ratio:22/15;padding:0;border:0;background:#050506 repeating-linear-gradient(135deg,#0b0c0e 0 10px,#08090a 10px 20px)}
+.shot img{display:block;width:100%;height:100%;object-fit:cover}
+.note{position:absolute;inset:auto auto 8px 8px;padding:2px 8px;border-radius:4px;background:rgb(0 0 0/.75);color:var(--mute);font-size:13px}
+.shot.ok .note{display:none}
+.shot.off .note{display:block;color:#fff;background:var(--red)}
+.meta{display:flex;align-items:center;gap:8px;padding:6px 4px 6px 10px}
+.name{flex:1;font-size:14px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dist{color:var(--mute);font-size:13px;flex:none}
+.star{flex:none;width:44px;height:40px;border:0;background:none;color:#4a4e55;font-size:20px;line-height:1}
+.star[aria-pressed=true]{color:var(--yellow)}
+#empty{padding:48px 16px;text-align:center;color:var(--mute)}
+
+#map{height:calc(100dvh - 200px);min-height:420px;background:#111}
+#map p{padding:48px 16px;text-align:center;color:var(--mute)}
+body.map-mode{height:100dvh;display:flex;flex-direction:column}
+body.map-mode main{flex:1;min-height:0}
+body.map-mode #map{height:100%;min-height:0}
+body.map-mode footer{display:none}
+.leaflet-tooltip{font:13px/1.3 "Helvetica Neue",Helvetica,Arial,sans-serif}
+
+footer{padding:20px 16px 32px;color:var(--mute);font-size:13px;border-top:1px solid #1f2227}
+footer p{margin:0 0 6px;max-width:80ch}
+
+dialog{padding:0;border:0;border-radius:12px;background:#000;color:var(--ink);width:min(1100px,100vw);max-width:100vw;max-height:100dvh;overflow:auto}
+dialog::backdrop{background:rgb(0 0 0/.82)}
+.vhead{display:flex;align-items:center;gap:10px;padding:10px 8px 10px 14px}
+#vname{margin:0;flex:1;font-size:clamp(18px,2.4vw,24px);line-height:1.2}
+.icon{flex:none;min-width:44px;height:44px;border:1px solid var(--line);border-radius:8px;background:var(--field);font-size:18px;padding:0 10px}
+#vstar[aria-pressed=true]{color:var(--yellow)}
+#vstage{position:relative;aspect-ratio:22/15;max-height:calc(100dvh - 140px);margin:0 auto;background:#050506}
+#vstage img{display:block;width:100%;height:100%;object-fit:contain;background:#000}
+#vstage .note{inset:12px auto auto 12px;font-size:14px}
+.nav{position:absolute;top:50%;translate:0 -50%;width:48px;height:72px;border:0;border-radius:8px;background:rgb(0 0 0/.55);color:#fff;font-size:34px;line-height:1}
+.nav:hover{background:rgb(0 0 0/.8)}
+#vprev{left:8px}#vnext{right:8px}
+.vfoot{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:10px 14px 14px;color:var(--mute);font-size:14px}
+#vstatus{flex:1}
+.live{display:inline-block;width:9px;height:9px;border-radius:50%;background:#2ecc71;margin-right:6px;vertical-align:1px}
+.live.off{background:var(--red)}
+#vstage:fullscreen{max-height:none;width:100%;height:100%;aspect-ratio:auto}
+
+@media (max-width:700px){
+  header{position:static;padding:10px 12px 12px}
+  header::before{margin-bottom:10px}
+  h1{font-size:26px;flex:1}
+  .views button{padding:0 14px}
+  #count{order:3;flex-basis:100%;font-size:14px}
+  .controls{margin-top:8px;gap:8px}
+  #q{flex-basis:100%}
+  .chips{width:100%}
+  .opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .opts .lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #grid{padding:10px;gap:10px}
+  dialog{border-radius:0;width:100vw}
+  .opts{width:100%}
+  .opts select,#near{width:100%}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body data-size="m">
+<header>
+  <div class="top">
+    <h1>NYC traffic cams</h1>
+    <span id="count">Loading cameras…</span>
+    <div class="views" role="group" aria-label="View">
+      <button type="button" data-view="grid" aria-pressed="true">Grid</button>
+      <button type="button" data-view="map" aria-pressed="false">Map</button>
+    </div>
+  </div>
+  <div class="controls">
+    <input id="q" type="search" placeholder="Search a street, e.g. Broadway 42" autocomplete="off" aria-label="Search cameras">
+    <div id="chips" class="chips" role="group" aria-label="Filter by borough"></div>
+    <div class="opts">
+      <label for="rate"><span class="lbl">Refresh</span>
+        <select id="rate">
+          <option value="5">5 sec</option>
+          <option value="10">10 sec</option>
+          <option value="30">30 sec</option>
+          <option value="60">1 min</option>
+          <option value="0">Paused</option>
+        </select>
+      </label>
+      <label for="size"><span class="lbl">Size</span>
+        <select id="size">
+          <option value="s">Small</option>
+          <option value="m">Medium</option>
+          <option value="l">Large</option>
+        </select>
+      </label>
+      <button type="button" id="near" aria-pressed="false">Near me</button>
+    </div>
+  </div>
+  <p id="msg" role="status"></p>
+</header>
+
+<main>
+  <section id="grid" aria-label="Cameras"></section>
+  <p id="empty" hidden>No cameras match. Try a cross street, or pick “All”.</p>
+  <div id="map" hidden></div>
+</main>
+
+<footer>
+  <p>Live images from the public NYC DOT traffic camera network (webcams.nyctmc.org). Snapshots update about every 2 seconds; only cameras on screen are refreshed.</p>
+  <p id="source"></p>
+  <p>Keys in the viewer: ← → switch cameras, Esc closes.</p>
+</footer>
+
+<dialog id="viewer" aria-labelledby="vname">
+  <div class="vhead">
+    <span id="vbullet" class="bullet"></span>
+    <h2 id="vname"></h2>
+    <button type="button" id="vstar" class="icon" aria-pressed="false" aria-label="Save camera">★</button>
+    <button type="button" id="vfull" class="icon" aria-label="Full screen">⛶</button>
+    <button type="button" id="vclose" class="icon" aria-label="Close">✕</button>
+  </div>
+  <div id="vstage">
+    <span class="note">Loading…</span>
+    <button type="button" id="vprev" class="nav" aria-label="Previous camera">‹</button>
+    <button type="button" id="vnext" class="nav" aria-label="Next camera">›</button>
+  </div>
+  <div class="vfoot">
+    <span id="vstatus"></span>
+    <a id="vmaplink" href="#" target="_blank" rel="noopener">Open in Google Maps</a>
+  </div>
+</dialog>
+
+<script src="cameras.js"></script>
+<script>
+{
+const BOROUGHS = {
+  Manhattan: ['M', '#ee352e'],
+  Brooklyn: ['BK', '#0039a6'],
+  Queens: ['Q', '#b933ad'],
+  Bronx: ['BX', '#00933c'],
+  'Staten Island': ['SI', '#ff6319'],
+};
+const imageUrl = id => `https://webcams.nyctmc.org/api/cameras/${encodeURIComponent(id)}/image`;
+const VIEWER_MS = 2000;
+const LEAFLET = {
+  css: ['https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY='],
+  js: ['https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo='],
+};
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const boro = area => BOROUGHS[area] || ['•', '#555'];
+
+// ---- saved settings (one browser only) ----
+const saved = (() => { try { return JSON.parse(localStorage.getItem('nyc-cams')) || {}; } catch { return {}; } })();
+const state = {
+  cams: [], byId: new Map(), list: [],
+  filter: saved.filter || 'all', q: '', here: null, open: null,
+  rate: Number.isFinite(saved.rate) ? saved.rate : 10,
+  size: saved.size || 'm',
+  view: saved.view === 'map' ? 'map' : 'grid',
+  fav: new Set(Array.isArray(saved.fav) ? saved.fav : []),
+};
+function save() {
+  try {
+    localStorage.setItem('nyc-cams', JSON.stringify({filter: state.filter, rate: state.rate, size: state.size, view: state.view, fav: [...state.fav]}));
+  } catch {}
+}
+function say(text) { $('#msg').textContent = text; }
+
+// ---- search: "York Avenue & East 60th" matches "YORK AVE @ E 60 ST" ----
+const ABBR = {avenue: 'ave', av: 'ave', street: 'st', boulevard: 'blvd', road: 'rd', place: 'pl', parkway: 'pkwy',
+  expressway: 'expy', highway: 'hwy', drive: 'dr', bridge: 'br', east: 'e', west: 'w', north: 'n', south: 's', saint: 'st'};
+const STOP = new Set(['@', '&', 'and', 'at', '/', '-', 'the']);
+function words(text) {
+  return text.toLowerCase().replace(/[.,()']/g, ' ').replace(/(\d+)(st|nd|rd|th)\b/g, '$1')
+    .split(/\s+/).filter(w => w && !STOP.has(w)).map(w => ABBR[w] || w);
+}
+
+// ---- load the camera list: live via server.py when available, else the bundled copy ----
+async function loadCameras() {
+  let cams = null, source = '';
+  if (location.protocol.startsWith('http')) {
+    try {
+      const r = await fetch('api/cameras', {cache: 'no-store'});
+      if (r.ok) { const j = await r.json(); if (Array.isArray(j) && j.length) { cams = j; source = 'Camera list: live from NYC DOT.'; } }
+    } catch {}
+  }
+  if (!cams) {
+    const b = window.NYC_CAMERAS;
+    cams = b && Array.isArray(b.cameras) ? b.cameras : [];
+    source = b ? `Camera list: saved ${b.saved}. Run server.py for the live list.` : 'Camera list missing: keep cameras.js next to index.html.';
+  }
+  state.cams = cams
+    .filter(c => c && c.id && c.name && Number.isFinite(+c.lat) && Number.isFinite(+c.lng))
+    .map(c => ({id: String(c.id), name: String(c.name), area: String(c.area || ''), lat: +c.lat, lng: +c.lng,
+      key: words(`${c.name} ${c.area || ''}`).join(' ')}))
+    .sort((a, b) => a.name.localeCompare(b.name, 'en', {numeric: true, sensitivity: 'base'}));
+  state.byId = new Map(state.cams.map(c => [c.id, c]));
+  $('#source').textContent = source;
+}
+
+// ---- filtering ----
+function miles(a, b) {
+  const r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) ** 2;
+  return 7917.5 * Math.asin(Math.sqrt(h));
+}
+function compute() {
+  const q = words(state.q);
+  const f = state.filter;
+  const list = state.cams.filter(c =>
+    (f === 'all' || (f === 'fav' ? state.fav.has(c.id) : c.area === f)) &&
+    q.every(w => c.key.split(' ').some(k => k.startsWith(w))));
+  for (const c of state.cams) c.dist = state.here ? miles(state.here, c) : null;
+  if (state.here) list.sort((a, b) => a.dist - b.dist);
+  state.list = list;
+}
+function refresh() {
+  compute();
+  renderChips();
+  const n = state.list.length, total = state.cams.length;
+  $('#count').textContent = n === total ? `${total} live cameras across the five boroughs` : `Showing ${n} of ${total} cameras`;
+  if (state.view === 'grid') renderGrid(); else drawMarkers();
+}
+
+function renderChips() {
+  const counts = {};
+  for (const c of state.cams) counts[c.area] = (counts[c.area] || 0) + 1;
+  const chips = [['all', '<span>All</span>', 'plain'],
+    ...Object.entries(BOROUGHS).map(([name, [abbr, color]]) =>
+      [name, `<span class="bullet" style="background:${color}">${abbr}</span><span>${esc(name)}</span> <small>${counts[name] || 0}</small>`, '']),
+    ['fav', `<span class="star-ico">★</span><span>Saved</span> <small>${state.fav.size}</small>`, 'plain']];
+  $('#chips').innerHTML = chips.map(([id, html, cls]) =>
+    `<button type="button" class="${cls}" data-filter="${esc(id)}" aria-pressed="${state.filter === id}">${html}</button>`).join('');
+}
+
+// ---- loading frames without flicker: fetch offscreen, then swap the <img> in ----
+function frame(holder, id, done) {
+  if (holder._pending === id && Date.now() - holder._since < 10000) return;
+  holder._pending = id; holder._since = Date.now();
+  const img = new Image();
+  img.alt = '';
+  const finish = ok => {
+    if (holder._pending !== id) return; // a newer request or another camera took over
+    holder._pending = null;
+    if (ok) { const old = holder.querySelector('img'); old ? old.replaceWith(img) : holder.prepend(img); }
+    done(ok);
+  };
+  img.onload = () => finish(true);
+  img.onerror = () => finish(false);
+  img.src = `${imageUrl(id)}?t=${Date.now()}`;
+}
+
+// ---- grid ----
+const visible = new Set();
+const watcher = new IntersectionObserver(entries => {
+  for (const e of entries) {
+    const tile = e.target;
+    if (!e.isIntersecting) { visible.delete(tile); continue; }
+    visible.add(tile);
+    const age = Date.now() - (tile._t || 0);
+    if (!tile._t || (state.rate && age > state.rate * 1000)) refreshTile(tile);
+  }
+}, {rootMargin: '300px 0px'});
+
+function refreshTile(tile) {
+  const shot = tile.querySelector('.shot');
+  tile._t = Date.now();
+  frame(shot, tile.dataset.id, ok => {
+    shot.classList.toggle('ok', ok);
+    shot.classList.toggle('off', !ok);
+    if (!ok) shot.querySelector('.note').textContent = 'No signal';
+  });
+}
+
+function tileHtml(c) {
+  const [abbr, color] = boro(c.area);
+  const fav = state.fav.has(c.id);
+  return `<article class="tile" data-id="${esc(c.id)}">
+<button type="button" class="shot" data-act="open" aria-label="Watch ${esc(c.name)}"><span class="note">Loading…</span></button>
+<div class="meta"><span class="bullet" style="background:${color}" title="${esc(c.area)}">${abbr}</span><span class="name" title="${esc(c.name)}">${esc(c.name)}</span>${c.dist != null ? `<span class="dist">${c.dist < 10 ? c.dist.toFixed(1) : Math.round(c.dist)} mi</span>` : ''}<button type="button" class="star" data-act="fav" aria-pressed="${fav}" aria-label="Save ${esc(c.name)}">★</button></div>
+</article>`;
+}
+
+function renderGrid() {
+  watcher.disconnect();
+  visible.clear();
+  const grid = $('#grid');
+  grid.innerHTML = state.list.map(tileHtml).join('');
+  $('#empty').hidden = state.list.length > 0;
+  for (const tile of grid.children) watcher.observe(tile);
+}
+
+let timer = null;
+function schedule() {
+  clearInterval(timer);
+  if (state.rate > 0) timer = setInterval(tick, state.rate * 1000);
+}
+function tick() {
+  if (document.hidden || state.open || state.view !== 'grid') return;
+  const tiles = [...visible];
+  const gap = Math.min(80, (state.rate * 1000) / Math.max(tiles.length, 1) / 2); // spread requests out
+  tiles.forEach((tile, i) => setTimeout(() => tile.isConnected && refreshTile(tile), i * gap));
+}
+
+// ---- viewer ----
+const dlg = $('#viewer'), stage = $('#vstage');
+let vtimer = null, listChanged = false;
+
+function openViewer(id) {
+  const c = state.byId.get(id);
+  if (!c) return;
+  state.open = c;
+  const [abbr, color] = boro(c.area);
+  $('#vbullet').textContent = abbr;
+  $('#vbullet').style.background = color;
+  $('#vbullet').title = c.area;
+  $('#vname').textContent = c.name;
+  $('#vstar').setAttribute('aria-pressed', state.fav.has(c.id));
+  $('#vmaplink').href = `https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lng}`;
+  stage.querySelector('img')?.remove();
+  stage._pending = null;
+  stage.querySelector('.note').textContent = 'Loading…';
+  stage.classList.remove('ok');
+  $('#vstatus').textContent = 'Connecting…';
+  viewerFrame();
+  clearInterval(vtimer);
+  vtimer = setInterval(viewerFrame, VIEWER_MS);
+  if (!dlg.open) dlg.showModal();
+  history.replaceState(null, '', `#cam-${c.id}`);
+}
+
+function viewerFrame() {
+  if (document.hidden || !state.open) return;
+  const id = state.open.id;
+  frame(stage, id, ok => {
+    if (state.open?.id !== id) return;
+    const note = stage.querySelector('.note');
+    note.hidden = ok;
+    if (!ok) note.textContent = 'No signal, retrying…';
+    const time = new Date().toLocaleTimeString([], {hour: 'numeric', minute: '2-digit', second: '2-digit'});
+    $('#vstatus').innerHTML = ok
+      ? `<span class="live"></span>Live · updated ${esc(time)} · ${esc(state.open.area)}`
+      : `<span class="live off"></span>No signal at ${esc(time)}, retrying`;
+  });
+}
+
+function step(dir) {
+  if (!state.open) return;
+  const list = state.list.length ? state.list : state.cams;
+  const i = list.findIndex(c => c.id === state.open.id);
+  const next = list[(i + dir + list.length) % list.length];
+  if (next) openViewer(next.id);
+}
+
+dlg.addEventListener('close', () => {
+  clearInterval(vtimer);
+  state.open = null;
+  stage._pending = null;
+  stage.querySelector('img')?.remove();
+  history.replaceState(null, '', location.pathname + location.search);
+  if (listChanged) { listChanged = false; refresh(); }
+  tick();
+});
+dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+dlg.addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
+  if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
+});
+$('#vclose').addEventListener('click', () => dlg.close());
+$('#vprev').addEventListener('click', () => step(-1));
+$('#vnext').addEventListener('click', () => step(1));
+$('#vstar').addEventListener('click', () => state.open && toggleFav(state.open.id));
+$('#vfull').addEventListener('click', () => {
+  const req = stage.requestFullscreen || stage.webkitRequestFullscreen;
+  if (document.fullscreenElement) document.exitFullscreen();
+  else if (req) req.call(stage).catch?.(() => say('Full screen isn’t available here.'));
+});
+
+// ---- favorites ----
+function toggleFav(id) {
+  state.fav.has(id) ? state.fav.delete(id) : state.fav.add(id);
+  save();
+  const on = state.fav.has(id);
+  document.querySelectorAll(`.tile[data-id="${CSS.escape(id)}"] .star`).forEach(b => b.setAttribute('aria-pressed', on));
+  if (state.open?.id === id) $('#vstar').setAttribute('aria-pressed', on);
+  if (state.filter === 'fav') { if (state.open) listChanged = true; else refresh(); }
+  else renderChips();
+}
+
+// ---- map (Leaflet loads only when the map is first opened) ----
+let map = null, markers = null, meDot = null, leafletLoading = null;
+function loadLeaflet() {
+  if (window.L) return Promise.resolve();
+  return leafletLoading ||= new Promise((resolve, reject) => {
+    const css = Object.assign(document.createElement('link'), {rel: 'stylesheet', href: LEAFLET.css[0], integrity: LEAFLET.css[1], crossOrigin: ''});
+    const js = Object.assign(document.createElement('script'), {src: LEAFLET.js[0], integrity: LEAFLET.js[1], crossOrigin: ''});
+    js.onload = resolve;
+    js.onerror = () => { leafletLoading = null; reject(new Error('Leaflet failed to load')); };
+    document.head.append(css, js);
+  });
+}
+async function showMap() {
+  try { await loadLeaflet(); }
+  catch { $('#map').innerHTML = '<p>The map needs an internet connection to load. The grid still works.</p>'; return; }
+  if (state.view !== 'map') return;
+  if (!map) {
+    $('#map').textContent = '';
+    map = L.map('map', {preferCanvas: true}).setView([40.7128, -73.94], 11);
+    const esri = name => `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${name}/MapServer/tile/{z}/{y}/{x}`;
+    const tiles = {maxZoom: 18, maxNativeZoom: 16};
+    L.tileLayer(esri('World_Dark_Gray_Base'), {...tiles, attribution: 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors'}).addTo(map);
+    L.tileLayer(esri('World_Dark_Gray_Reference'), tiles).addTo(map); // street names
+    markers = L.layerGroup().addTo(map);
+  }
+  map.invalidateSize();
+  drawMarkers();
+}
+function drawMarkers() {
+  if (!map) return;
+  markers.clearLayers();
+  for (const c of state.list) {
+    L.circleMarker([c.lat, c.lng], {radius: 7, weight: 1.5, color: '#fff', fillColor: boro(c.area)[1], fillOpacity: 1})
+      .bindTooltip(esc(c.name), {direction: 'top', offset: [0, -6]})
+      .on('click', () => openViewer(c.id))
+      .addTo(markers);
+  }
+  if (meDot) meDot.remove();
+  if (state.here) meDot = L.circleMarker([state.here.lat, state.here.lng], {radius: 9, weight: 3, color: '#fff', fillColor: '#2e8bff', fillOpacity: 1}).bindTooltip('You').addTo(map);
+}
+
+function setView(view) {
+  state.view = view;
+  save();
+  document.querySelectorAll('.views button').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === view));
+  document.body.classList.toggle('map-mode', view === 'map');
+  $('#grid').hidden = view !== 'grid';
+  $('#map').hidden = view !== 'map';
+  $('#empty').hidden = true;
+  refresh();
+  if (view === 'map') showMap();
+}
+
+// ---- controls ----
+$('#chips').addEventListener('click', e => {
+  const b = e.target.closest('[data-filter]');
+  if (!b) return;
+  state.filter = b.dataset.filter;
+  save();
+  refresh();
+});
+let typing = null;
+$('#q').addEventListener('input', e => {
+  clearTimeout(typing);
+  typing = setTimeout(() => { state.q = e.target.value; refresh(); }, 150);
+});
+$('#rate').addEventListener('change', e => { state.rate = +e.target.value; save(); schedule(); });
+$('#size').addEventListener('change', e => { state.size = e.target.value; document.body.dataset.size = state.size; save(); });
+document.querySelectorAll('.views button').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+$('#grid').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  const id = b.closest('.tile').dataset.id;
+  if (b.dataset.act === 'fav') toggleFav(id); else openViewer(id);
+});
+$('#near').addEventListener('click', () => {
+  if (state.here) { state.here = null; $('#near').setAttribute('aria-pressed', 'false'); say(''); refresh(); return; }
+  if (!navigator.geolocation) { say('This browser can’t share your location.'); return; }
+  say('Finding your location…');
+  navigator.geolocation.getCurrentPosition(p => {
+    state.here = {lat: p.coords.latitude, lng: p.coords.longitude};
+    $('#near').setAttribute('aria-pressed', 'true');
+    const nearest = Math.min(...state.cams.map(c => miles(state.here, c)));
+    say(nearest > 30 ? `You’re about ${Math.round(nearest)} miles from the nearest camera. Sorted by distance anyway.` : '');
+    refresh();
+    if (map && state.view === 'map') map.flyTo([state.here.lat, state.here.lng], 15);
+  }, err => {
+    say(err.code === 1 ? 'Location permission was denied.' : 'Couldn’t get your location. Location only works on https or localhost.');
+  }, {timeout: 10000, maximumAge: 60000});
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); if (state.open) viewerFrame(); } });
+function openFromHash() {
+  const m = location.hash.match(/^#cam-(.+)$/);
+  if (m && state.byId.has(decodeURIComponent(m[1]))) openViewer(decodeURIComponent(m[1]));
+}
+addEventListener('hashchange', openFromHash);
+
+// ---- start ----
+(async () => {
+  $('#rate').value = String(state.rate);
+  if ($('#rate').value !== String(state.rate)) { state.rate = 10; $('#rate').value = '10'; }
+  $('#size').value = state.size;
+  document.body.dataset.size = state.size;
+  await loadCameras();
+  if (state.filter !== 'all' && state.filter !== 'fav' && !BOROUGHS[state.filter]) state.filter = 'all';
+  setView(state.view);
+  schedule();
+  openFromHash();
+})();
+}
+</script>
+</body>
+</html>

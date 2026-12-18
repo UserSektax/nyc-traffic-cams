@@ -1,0 +1,41 @@
+# NYC traffic cams
+
+Watch New York City's ~980 public NYC DOT traffic cameras live, in your browser.
+
+- **Grid**: a wall of live cameras. Only the ones on screen refresh, every 5 s to 1 min (your choice).
+- **Map**: every camera as a dot, colored by borough. Click one to watch it.
+- **Viewer**: click any camera for a big view that updates every 2 seconds (as fast as NYC DOT's snapshots change). Use ← → to flip through cameras, and Esc to close. It also has full screen and an "Open in Google Maps" link.
+- **Search** by street ("broadway 42", "york avenue east 60th"), **filter** by borough, and **star** cameras to keep them under *Saved*. Saved cameras stay in your browser between visits.
+- **Near me** sorts cameras by distance from you.
+- Each open camera has its own link (`index.html#cam-<id>`), so you can bookmark or share a corner.
+
+## Run it
+
+**Simplest:** download this folder and double-click `index.html`. It uses the camera list saved in `cameras.js`. The images themselves are always live.
+
+**With the live camera list** (needs Python 3, nothing to install):
+
+```sh
+python3 server.py
+```
+
+Then open http://localhost:8000. The server fetches the current camera list from NYC DOT. Browsers won't let a web page read that list directly, so the server fetches it on the page's behalf.
+
+**On your phone:** run `python3 server.py --host 0.0.0.0` on a computer, then open the address it prints (for example `http://192.168.1.20:8000`) on a phone on the same Wi-Fi. "Near me" only works on `localhost` or https, so it won't work on the phone this way.
+
+**Refresh the saved list:** `python3 server.py --update` rewrites `cameras.js` from NYC DOT.
+
+## Files
+
+| File | What it is |
+|------|------------|
+| `index.html` | The whole app: page, styles and script. No build step. |
+| `cameras.js` | Saved copy of NYC DOT's camera list (id, name, borough, coordinates). |
+| `server.py` | Optional local server that serves the app plus a live `/api/cameras`. Python standard library only. |
+
+## Where the data comes from
+
+- Camera list and images: NYC DOT's public traffic camera service, `https://webcams.nyctmc.org/api/cameras` and `…/api/cameras/<id>/image`. These are the same feeds NYC DOT publishes at webcams.nyctmc.org.
+- The map uses [Leaflet](https://leafletjs.com) 1.9.4, loaded from unpkg only when you open the map. Map tiles come from Esri's Dark Gray Canvas. The map needs internet; the grid only needs NYC DOT.
+
+The images are low-resolution stills (352×240) that update about every 2 seconds. They are not video.
