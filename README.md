@@ -24,7 +24,7 @@ In the big viewer, swipe the picture left or right to change cameras. Turn the p
 - **Map**: every camera as a dot, colored by borough. Tap one to watch it.
 - **Search** (top bar): find a street ("broadway 42", "york avenue east 60th"), filter by borough, or sort **Nearest first**. A line under the bar says what's narrowing the list, with **Clear**.
 - **Saved**: star cameras to keep them under **Saved**. The app opens there whenever you have some. Saved cameras stay in that browser only: on iPhone, Safari and the home-screen app keep separate lists.
-- Each open camera has its own link (`index.html#cam-<id>`), so you can bookmark or share a corner.
+- **Share**: share a camera (in the viewer), your Saved list (**Share list** at the top of Saved) or a route (on the route bar). On iPhone this opens the share sheet; elsewhere it copies the link. Opening a shared list shows those cameras with **Add to my Saved** and **Close**, and never replaces your own Saved. A shared route plans from the sharer's starting point. Each open camera also has its own link (`index.html#cam-<id>`), so you can bookmark a corner.
 
 ## Run it on your own computer
 
@@ -72,6 +72,7 @@ node tests/route.test.js "file://$PWD/index.html"    # route to a camera (also n
 node tests/streams.test.js "file://$PWD/index.html"  # live video streams (YouTube's player is stubbed)
 node tests/replay.test.js "file://$PWD/index.html"   # replay the last minute (fake clock)
 node tests/tour.test.js "file://$PWD/index.html"     # auto tour (fake clock)
+node tests/share.test.js "file://$PWD/index.html"    # share links (clipboard and share sheet recorded)
 ```
 
 Pass `http://localhost:8000/` (with `server.py` running) or the live site's address instead of the `file://` path to test those. Set `SHOTS=/some/folder` to also save screenshots.

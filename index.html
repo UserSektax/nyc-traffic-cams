@@ -56,6 +56,8 @@ select,#near,#clear{height:44px;padding:0 12px;background:var(--field);border:1p
 #routeinfo{margin:0 0 8px;font-weight:600}
 .routeacts{display:flex;flex-wrap:wrap;gap:6px}
 #savedRoutes{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#sharedbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
+#sharedtext{flex:1 1 auto;color:var(--ink);font-size:15px}
 .sroute{display:inline-flex;gap:2px}
 .sroute .del{padding:0 12px;color:var(--mute)}
 a.tool{color:var(--ink);text-decoration:none}
@@ -203,10 +205,16 @@ dialog.stream #vyt{display:inline}
       <a id="routeApple" class="tool" href="#" target="_blank" rel="noopener">Drive in Apple Maps</a>
       <button type="button" id="routeView" class="tool">Show on map</button>
       <button type="button" id="routeSave" class="tool">Save route</button>
+      <button type="button" id="routeShare" class="tool">Share</button>
       <button type="button" id="routeEnd" class="tool">End route</button>
     </div>
   </div>
   <div id="savedRoutes" hidden></div>
+  <div id="sharedbar" hidden>
+    <span id="sharedtext"></span>
+    <button type="button" id="sharedAdd" class="tool">Add to my Saved</button>
+    <button type="button" id="sharedClose" class="tool">Close</button>
+  </div>
   <p id="msg" role="status"></p>
 </header>
 
@@ -249,6 +257,7 @@ dialog.stream #vyt{display:inline}
     <div class="vacts">
       <button type="button" id="vtour" class="tool" aria-pressed="false">▶ Tour</button>
       <button type="button" id="vroute" class="tool">Route</button>
+      <button type="button" id="vshare" class="tool">Share</button>
     </div>
     <a id="vyt" href="#" target="_blank" rel="noopener">Watch on YouTube</a>
     <a id="vmaplink" href="#" target="_blank" rel="noopener">Open in Google Maps</a>
@@ -285,7 +294,7 @@ const isStream = c => c?.kind === 'stream';
 const saved = (() => { try { return JSON.parse(localStorage.getItem('nyc-cams')) || {}; } catch { return {}; } })();
 const state = {
   cams: [], byId: new Map(), list: [],
-  filter: 'all', q: '', here: null, open: null,
+  filter: 'all', q: '', here: null, open: null, shared: null, // shared: camera ids from someone's shared list
   rate: saved.rate === 2 ? 1 : Number.isFinite(saved.rate) ? saved.rate : 10, // Live used to be every 2 s
   size: saved.size || 'm',
   view: saved.view === 'map' ? 'map' : 'grid',
@@ -351,6 +360,7 @@ function compute() {
     q.every(w => c.key.split(' ').some(k => k.startsWith(w))));
   for (const c of state.cams) c.dist = state.here ? miles(state.here, c) : null;
   if (state.route) { state.list = state.route.cams; return; } // a route shows its own cameras, in driving order
+  if (state.shared) { state.list = state.shared.map(id => state.byId.get(id)).filter(Boolean); return; }
   if (state.here) list.sort((a, b) => a.dist - b.dist);
   state.list = list;
 }
@@ -366,8 +376,9 @@ function refresh() {
 function renderSavedRoutes() {
   const row = $('#savedRoutes');
   const routes = state.routes.map((r, i) => [r, i]).filter(([r]) => state.byId.has(r.to));
-  row.hidden = state.filter !== 'fav' || !!state.route || !routes.length;
-  row.innerHTML = routes.map(([r, i]) => `<span class="sroute"><button type="button" class="tool" data-route="${i}">${esc(r.name)}</button>` +
+  const favs = state.cams.some(c => state.fav.has(c.id));
+  row.hidden = state.filter !== 'fav' || !!state.route || !!state.shared || !(routes.length || favs);
+  row.innerHTML = (favs ? '<button type="button" id="shareSaved" class="tool">Share list</button>' : '') + routes.map(([r, i]) => `<span class="sroute"><button type="button" class="tool" data-route="${i}">${esc(r.name)}</button>` +
     `<button type="button" class="tool del" data-del="${i}" aria-label="Delete ${esc(r.name)}">✕</button></span>`).join('');
 }
 
@@ -393,13 +404,17 @@ function renderFilterLine() {
   if (state.filter === 'streams') parts.push('Streams');
   if (state.q.trim()) parts.push(`“${state.q.trim()}”`);
   if (state.here) parts.push('nearest first');
-  $('#filterline').hidden = !parts.length || !!state.route;
+  $('#filterline').hidden = !parts.length || !!state.route || !!state.shared;
+  const n0 = state.shared?.length || 0;
+  $('#sharedbar').hidden = !state.shared || !!state.route;
+  $('#sharedtext').textContent = `Shared list · ${n0} camera${n0 === 1 ? '' : 's'}`;
   const n = state.list.length;
   $('#filtertext').textContent = `${parts.join(' · ')} · ${n} camera${n === 1 ? '' : 's'}`;
 }
 
 function setFilter(filter) {
   dropRoute();
+  state.shared = null;
   state.filter = filter;
   refresh();
 }
@@ -948,7 +963,7 @@ for (const [btn, panel] of panels) {
 let typing = null;
 $('#q').addEventListener('input', e => {
   clearTimeout(typing);
-  typing = setTimeout(() => { dropRoute(); state.q = e.target.value; refresh(); }, 150);
+  typing = setTimeout(() => { dropRoute(); state.shared = null; state.q = e.target.value; refresh(); }, 150);
 });
 $('#rate').addEventListener('change', e => { state.rate = +e.target.value; save(); schedule(); });
 $('#size').addEventListener('change', e => { state.size = e.target.value; document.body.dataset.size = state.size; save(); });
@@ -974,6 +989,19 @@ $('#near').addEventListener('click', () => {
 $('#vroute').addEventListener('click', () => state.open && startRoute(state.open));
 $('#routeView').addEventListener('click', () => setView(state.view === 'map' ? 'grid' : 'map'));
 $('#routeEnd').addEventListener('click', endRoute);
+$('#vshare').addEventListener('click', () => state.open && share(`#cam-${encodeURIComponent(state.open.id)}`, state.open.name));
+$('#routeShare').addEventListener('click', () => {
+  const r = state.route;
+  if (r) share(`#route=${r.from.lat.toFixed(5)},${r.from.lng.toFixed(5)},${encodeURIComponent(r.to.id)}`, `Route to ${r.to.name}`);
+});
+$('#sharedAdd').addEventListener('click', () => {
+  const n = state.shared?.length || 0;
+  for (const id of state.shared || []) state.fav.add(id);
+  save();
+  setFilter('fav');
+  say(`Added ${n} camera${n === 1 ? '' : 's'} to Saved.`);
+});
+$('#sharedClose').addEventListener('click', () => { state.shared = null; refresh(); });
 $('#routeSave').addEventListener('click', () => {
   const r = state.route;
   if (!r) return;
@@ -985,7 +1013,10 @@ $('#routeSave').addEventListener('click', () => {
 });
 $('#savedRoutes').addEventListener('click', e => {
   const go = e.target.closest('[data-route]'), del = e.target.closest('[data-del]');
-  if (go) {
+  if (e.target.closest('#shareSaved')) {
+    const ids = state.cams.filter(c => state.fav.has(c.id)).map(c => encodeURIComponent(c.id));
+    share(`#saved=${ids.join(',')}`, 'NYC cameras');
+  } else if (go) {
     const r = state.routes[+go.dataset.route];
     if (r && state.byId.has(r.to)) startRoute(state.byId.get(r.to), r.from);
   } else if (del) {
@@ -997,9 +1028,36 @@ $('#savedRoutes').addEventListener('click', e => {
   }
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); if (state.open) viewerFrame(); if (tourTimer) keepAwake(); } });
+// ---- share: links to a camera (#cam-<id>), a list (#saved=<id,…>) or a route (#route=<lat>,<lng>,<id>) ----
+function share(hash, title) {
+  const url = location.href.split('#')[0] + hash;
+  if (navigator.share) { navigator.share({title, url}).catch(() => {}); return; } // the phone's share sheet
+  const copy = navigator.clipboard?.writeText(url);
+  if (copy) copy.then(() => say('Link copied.'), () => say(url)); else say(url);
+}
 function openFromHash() {
-  const m = location.hash.match(/^#cam-(.+)$/);
-  if (m && state.byId.has(decodeURIComponent(m[1]))) openViewer(decodeURIComponent(m[1]));
+  const h = location.hash;
+  const dec = t => { try { return decodeURIComponent(t); } catch { return ''; } };
+  const forget = () => history.replaceState(null, '', location.pathname + location.search);
+  let m = h.match(/^#cam-(.+)$/);
+  if (m) { if (state.byId.has(dec(m[1]))) openViewer(dec(m[1])); return; }
+  if ((m = h.match(/^#saved=(.*)$/))) {
+    forget();
+    const ids = [...new Set(m[1].split(',').map(dec))].filter(id => state.byId.has(id));
+    if (!m[1]) return;
+    if (!ids.length) { say('None of the shared cameras are available anymore.'); return; }
+    dropRoute();
+    state.shared = ids;
+    say('');
+    refresh();
+    return;
+  }
+  if ((m = h.match(/^#route=([^,]*),([^,]*),(.+)$/)) || h.startsWith('#route=')) {
+    forget();
+    const from = m && {lat: Number(m[1]), lng: Number(m[2])}, cam = m && state.byId.get(dec(m[3]));
+    const ok = m && m[1] && m[2] && Math.abs(from.lat) <= 90 && Math.abs(from.lng) <= 180;
+    if (ok && cam) startRoute(cam, from); else say('That route link doesn’t work.');
+  }
 }
 addEventListener('hashchange', openFromHash);
 

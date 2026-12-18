@@ -9,6 +9,12 @@ run(async () => {
   const browser = await launch();
   async function newPage(opts = {}) {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, ...opts });
+    // record copied links instead of using the clipboard
+    await ctx.addInitScript(() => {
+      window.__copied = [];
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: t => { window.__copied.push(t); return Promise.resolve(); } } });
+      Object.defineProperty(navigator, 'share', { value: undefined });
+    });
     const page = await ctx.newPage();
     page.errors = [];
     trackErrors(page, page.errors);
@@ -96,6 +102,16 @@ run(async () => {
   sv.once('dialog', d => { asked = { message: d.message(), def: d.defaultValue() }; d.accept('Home to Flatbush'); });
   await sv.click('#routeSave');
   check(asked && asked.message === 'Name this route' && asked.def === `To ${DEST}`, `Save route asks for a name (${JSON.stringify(asked)})`);
+  const destId = await camId(sv, DEST);
+  await sv.click('#routeShare');
+  await sv.waitForTimeout(100);
+  const routeLink = await sv.evaluate(() => window.__copied[window.__copied.length - 1]);
+  check(new RegExp(`#route=40\\.758\\d*,-73\\.9855\\d*,${destId}$`).test(routeLink || ''), `Share copies a link to the route (${routeLink})`);
+  const shared = await newPage(); // no location permission: the link carries the start
+  await shared.evaluate(h => { location.hash = h; }, routeLink.slice(routeLink.indexOf('#')));
+  await shared.waitForFunction(() => !document.querySelector('#routebar').hidden, null, { timeout: 20000 }).catch(() => {});
+  const sharedApple = await shared.getAttribute('#routeApple', 'href');
+  check(await shared.isVisible('#routebar') && sharedApple.includes('saddr=40.758,-73.9855'), `a shared route opens from the sharer's start (${sharedApple})`);
   await sv.click('#routeEnd');
   await sv.click('#savedBtn');
   check(await sv.isVisible('#savedRoutes') && (await routeNames()).join() === 'Home to Flatbush', 'the Saved list shows the saved route');
