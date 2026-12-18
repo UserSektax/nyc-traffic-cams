@@ -40,7 +40,7 @@ Then open http://localhost:8000. The server fetches the current camera list from
 
 **On your phone without the hosted site:** run `python3 server.py --host 0.0.0.0` on a computer, then open the address it prints (for example `http://192.168.1.20:8000`) on a phone on the same Wi-Fi. "Near me" only works on `localhost` or https, so it won't work on the phone this way.
 
-**Refresh the saved list:** `python3 server.py --update` rewrites `cameras.js` from NYC DOT (only when the list changed). The hosted site uses this saved list, and a GitHub Actions job (`.github/workflows/update-cameras.yml`) refreshes and commits it every Monday; it never saves fewer than 500 cameras (`--min 500`). Run it any time from the repository's Actions tab.
+**Refresh the saved list:** `python3 server.py --update` rewrites `cameras.js` from NYC DOT (only when the list changed). The hosted site uses this saved list, and a GitHub Actions job (`.github/workflows/update-cameras.yml`) refreshes and commits it every Monday, then asks GitHub to rebuild the site; it never saves fewer than 500 cameras (`--min 500`). Run it any time from the repository's Actions tab (tick "Rebuild the site" to rebuild even when the list didn't change).
 
 ## Files
 
