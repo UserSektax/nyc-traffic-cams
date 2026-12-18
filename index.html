@@ -751,6 +751,7 @@ $('#vtour').addEventListener('click', () => (tourTimer ? stopTour() : startTour(
 dlg.addEventListener('close', () => {
   stopTour();
   if (dlg.open) return; // the close event arrives a moment late: a camera may already have opened again
+  const closed = state.open?.id;
   clearInterval(vtimer);
   state.open = null;
   clearStage();
@@ -758,7 +759,8 @@ dlg.addEventListener('close', () => {
   stopStream();
   playing = null;
   dlg.classList.remove('stream');
-  history.replaceState(null, '', location.pathname + location.search);
+  // Drop the closed camera's link, but not a newer one: a link opened meanwhile still has to open its camera.
+  if (location.hash === `#cam-${closed}`) history.replaceState(null, '', location.pathname + location.search);
   if (listChanged) { listChanged = false; refresh(); }
   tick();
 });

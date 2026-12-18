@@ -76,6 +76,11 @@ run(async () => {
   await seconds(2);
   const after = await src();
   check(hash === '#cam-' + bk[0].id && after && after !== before, `a camera opened right after closing stays live (${hash ? 'link kept' : 'link lost'}, ${after !== before ? 'pictures updating' : 'pictures stopped'})`);
+  // Chrome may also deliver the close event before the link change: send it first on purpose.
+  await page.evaluate(i => { const d = document.querySelector('#viewer'); d.close(); location.hash = '#cam-' + i; d.dispatchEvent(new Event('close')); }, bk[1].id);
+  const reopened = await until(() => document.querySelector('#viewer').open);
+  check(reopened && (await page.evaluate(() => location.hash)) === '#cam-' + bk[1].id && (await name()) === bk[1].name,
+    `a link opened while the viewer closes still opens its camera, whichever comes first (${reopened ? 'opened' : 'did not open'})`);
   await page.keyboard.press('Escape');
   await until(() => location.hash === '');
 
