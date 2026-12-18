@@ -32,12 +32,19 @@ async function textSweep(page, root = 'body') {
     };
     const out = [];
     for (const el of document.querySelector(root).querySelectorAll('*')) {
-      if (el.closest('.shot, #vstage, select, script, style')) continue;
+      if (el.closest('select, script, style')) continue;
       const text = [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim();
       if (!text || !el.getClientRects().length) continue;
       const cs = getComputedStyle(el);
       if (cs.visibility === 'hidden' || +cs.opacity === 0) continue;
-      out.push({ text: text.slice(0, 40), fg: cs.color, bg: bgOf(el) });
+      // Over a camera picture, only labels with their own background count (bare text there sits on the photo).
+      const photo = el.closest('.shot, #vstage');
+      let bg = null;
+      if (photo) {
+        for (let e = el; e && e !== photo; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor; if (alpha(c) >= 0.5) { bg = c; break; } }
+        if (!bg) continue;
+      } else bg = bgOf(el);
+      out.push({ text: text.slice(0, 40), fg: cs.color, bg });
     }
     return out;
   }, root);
@@ -98,6 +105,50 @@ run(async () => {
     await page.waitForFunction(() => document.querySelectorAll('#grid .tile').length === 1);
     readable(await textSweep(page), `${label}, Saved`);
   }
+
+  // --- camera tiles ---
+  const t = await newPage({ width: 1280, height: 860 });
+  const tiles = await t.$$eval('#grid .tile', ts => ts.slice(0, 6).map(tile => {
+    const cs = getComputedStyle(tile), shot = tile.querySelector('.shot').getBoundingClientRect(), meta = tile.querySelector('.meta').getBoundingClientRect();
+    return { r: cs.borderRadius, bw: cs.borderTopWidth, tick: getComputedStyle(tile, '::after').content, below: meta.top >= shot.bottom - 0.5 };
+  }));
+  check(tiles.length === 6 && tiles.every(x => x.r === '0px' && x.bw === '1px' && x.tick === '""'), 'camera tiles are square frames with corner ticks');
+  check(tiles.every(x => x.below), 'the camera name sits under the photo');
+  await t.click('#grid .tile .star');
+  readable(await textSweep(t, '#grid'), 'camera tiles (one saved)');
+
+  // --- viewer ---
+  await t.evaluate(() => {
+    window.__scans = 0;
+    document.querySelector('#vstage').addEventListener('animationstart', e => { if (e.animationName === 'scan') window.__scans++; });
+  });
+  const firstId = await t.evaluate(() => window.NYC_CAMERAS.cameras[0].id);
+  await t.evaluate(id => { location.hash = '#cam-' + id; }, firstId);
+  await t.waitForFunction(() => document.querySelector('#viewer').open);
+  check((await css(t, '#viewer', 'backgroundImage')).includes(INK) && await css(t, '#viewer', 'backgroundColor') === BG,
+    'the viewer is parchment with a charcoal strip behind the phone status bar');
+  check(await css(t, '#vstage', 'backgroundColor') === 'rgb(0, 0, 0)', 'the photo sits on black');
+  check(await t.$eval('#vstage', e => e.classList.contains('scan')) && await css(t, '#vstage', 'animationName', '::after') !== 'none',
+    'opening a camera runs the scan line');
+  await t.waitForFunction(() => window.__scans >= 1, null, { timeout: 3000 }).catch(() => {});
+  await t.click('#vnext');
+  await t.waitForFunction(() => window.__scans >= 2, null, { timeout: 3000 }).catch(() => {});
+  check(await t.evaluate(() => window.__scans) >= 2, `stepping to the next camera runs it again (${await t.evaluate(() => window.__scans)} runs)`);
+  readable(await textSweep(t, '#viewer'), 'viewer');
+
+  await t.evaluate(() => { location.hash = '#cam-yt-ZxCeWQ3Lcig'; });
+  await t.waitForSelector('#fakeyt');
+  const overPlayer = await t.evaluate(() => {
+    const r = document.querySelector('#fakeyt').getBoundingClientRect();
+    return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.id;
+  });
+  check(!(await t.$eval('#vstage', e => e.classList.contains('scan'))) && await css(t, '#vstage', 'display', '::after') === 'none' && overPlayer === 'fakeyt',
+    'nothing is drawn over a video stream');
+
+  const rm = await newPage({ width: 1280, height: 860 }, { reducedMotion: 'reduce' });
+  await rm.evaluate(id => { location.hash = '#cam-' + id; }, firstId);
+  await rm.waitForFunction(() => document.querySelector('#viewer').open);
+  check(await css(rm, '#vstage', 'animationName', '::after') === 'none', 'no scan line for people who turn off motion');
 
   const fonts = pages.flatMap(p => p.urls).filter(u => /\.(woff2?|ttf|otf)(\?|$)/.test(u));
   check(fonts.length === 0, 'no font downloads' + (fonts.length ? ': ' + fonts.join(' ') : ''));

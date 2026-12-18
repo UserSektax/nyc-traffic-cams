@@ -62,8 +62,8 @@ run(async () => {
 
   const nb = await page.locator('#grid .tile .name').first().boundingBox();
   const sb = await page.locator('#grid .tile .shot').first().boundingBox();
-  check(nb.y >= sb.y && nb.y + nb.height <= sb.y + sb.height + 1 && nb.x >= sb.x && nb.x + nb.width <= sb.x + sb.width + 1,
-    'camera name sits on the picture');
+  check(nb.y >= sb.y + sb.height - 1 && nb.x >= sb.x && nb.x + nb.width <= sb.x + sb.width + 1,
+    'camera name sits under the picture');
   await shot(page, 'desktop-grid');
 
   // search panel

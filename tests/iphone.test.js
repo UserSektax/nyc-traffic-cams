@@ -19,7 +19,7 @@ run(async () => {
   check(overflow <= 0, `no sideways scroll (overflow ${overflow}px)`);
   const shotBox = await p.locator('#grid .tile .shot').first().boundingBox();
   check(shotBox.y <= 110, `first picture starts near the top (${Math.round(shotBox.y)}px down)`);
-  check(shotBox.width >= 388, `pictures run edge to edge (${Math.round(shotBox.width)}px of 390)`);
+  check(shotBox.width >= 370, `pictures fill the width inside a thin frame (${Math.round(shotBox.width)}px of 390)`);
   await shot(p, 'iphone-grid');
 
   const head = await p.evaluate(() => ({
