@@ -51,6 +51,10 @@ select,#near,#clear{height:44px;padding:0 12px;background:var(--field);border:1p
 #datanote{flex-basis:100%;margin:0;color:var(--mute);font-size:14px}
 #filterline{display:flex;align-items:center;gap:10px;margin:8px 0 0;color:var(--mute);font-size:15px}
 #filtertext{flex:1}
+#routebar{margin-top:10px}
+#routeinfo{margin:0 0 8px;font-weight:600}
+.routeacts{display:flex;flex-wrap:wrap;gap:6px}
+a.tool{color:var(--ink);text-decoration:none}
 #msg{margin:8px 0 0;color:var(--yellow);font-size:14px}
 #msg:empty{display:none}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -97,6 +101,8 @@ dialog::backdrop{background:rgb(0 0 0/.82)}
 #vprev{left:8px}#vnext{right:8px}
 .vfoot{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:10px 14px 14px;color:var(--mute);font-size:14px}
 #vstatus{flex:1}
+#vmsg{flex-basis:100%;margin:0;color:var(--yellow)}
+#vmsg:empty{display:none}
 .live{display:inline-block;width:9px;height:9px;border-radius:50%;background:#2ecc71;margin-right:6px;vertical-align:1px}
 .live.off{background:var(--red)}
 #vstage:fullscreen{max-height:none;width:100%;height:100%;aspect-ratio:auto}
@@ -158,6 +164,14 @@ dialog::backdrop{background:rgb(0 0 0/.82)}
     <p id="datanote">Live uses about 30 MB an hour for each camera on screen. The big viewer uses about 60 MB an hour.</p>
   </div>
   <p id="filterline" hidden><span id="filtertext"></span><button type="button" id="clear">Clear</button></p>
+  <div id="routebar" hidden>
+    <p id="routeinfo"></p>
+    <div class="routeacts">
+      <a id="routeApple" class="tool" href="#" target="_blank" rel="noopener">Drive in Apple Maps</a>
+      <button type="button" id="routeView" class="tool">Show on map</button>
+      <button type="button" id="routeEnd" class="tool">End route</button>
+    </div>
+  </div>
   <p id="msg" role="status"></p>
 </header>
 
@@ -177,6 +191,7 @@ dialog::backdrop{background:rgb(0 0 0/.82)}
   <div class="vhead">
     <span id="vbullet" class="bullet"></span>
     <h2 id="vname"></h2>
+    <button type="button" id="vroute" class="icon">Route</button>
     <button type="button" id="vstar" class="icon" aria-pressed="false" aria-label="Save camera">★</button>
     <button type="button" id="vfull" class="icon" aria-label="Full screen">⛶</button>
     <button type="button" id="vclose" class="icon" aria-label="Close">✕</button>
@@ -189,6 +204,7 @@ dialog::backdrop{background:rgb(0 0 0/.82)}
   <div class="vfoot">
     <span id="vstatus"></span>
     <a id="vmaplink" href="#" target="_blank" rel="noopener">Open in Google Maps</a>
+    <p id="vmsg" role="status"></p>
   </div>
 </dialog>
 
@@ -228,7 +244,8 @@ function save() {
     localStorage.setItem('nyc-cams', JSON.stringify({rate: state.rate, size: state.size, view: state.view, fav: [...state.fav]}));
   } catch {}
 }
-function say(text) { $('#msg').textContent = text; }
+// messages show in the top bar and, since the viewer covers the bar, in the viewer too
+function say(text) { $('#msg').textContent = text; $('#vmsg').textContent = text; }
 
 // ---- search: "York Avenue & East 60th" matches "YORK AVE @ E 60 ST" ----
 const ABBR = {avenue: 'ave', av: 'ave', street: 'st', boulevard: 'blvd', road: 'rd', place: 'pl', parkway: 'pkwy',
@@ -276,6 +293,7 @@ function compute() {
     (f === 'all' || (f === 'fav' ? state.fav.has(c.id) : c.area === f)) &&
     q.every(w => c.key.split(' ').some(k => k.startsWith(w))));
   for (const c of state.cams) c.dist = state.here ? miles(state.here, c) : null;
+  if (state.route) { state.list = state.route.cams; return; } // a route shows its own cameras, in driving order
   if (state.here) list.sort((a, b) => a.dist - b.dist);
   state.list = list;
 }
@@ -305,7 +323,7 @@ function renderFilterLine() {
   if (BOROUGHS[state.filter]) parts.push(state.filter);
   if (state.q.trim()) parts.push(`“${state.q.trim()}”`);
   if (state.here) parts.push('nearest first');
-  $('#filterline').hidden = !parts.length;
+  $('#filterline').hidden = !parts.length || !!state.route;
   const n = state.list.length;
   $('#filtertext').textContent = `${parts.join(' · ')} · ${n} camera${n === 1 ? '' : 's'}`;
 }
@@ -407,6 +425,7 @@ function openViewer(id) {
   stage.querySelector('.note').textContent = 'Loading…';
   stage.classList.remove('ok');
   $('#vstatus').textContent = 'Connecting…';
+  $('#vmsg').textContent = '';
   viewerFrame();
   clearInterval(vtimer);
   vtimer = setInterval(viewerFrame, VIEWER_MS);
@@ -483,7 +502,7 @@ function toggleFav(id) {
 }
 
 // ---- map (Leaflet loads only when the map is first opened) ----
-let map = null, markers = null, meDot = null, leafletLoading = null;
+let map = null, markers = null, meDot = null, routeLine = null, leafletLoading = null;
 function loadLeaflet() {
   if (window.L) return Promise.resolve();
   return leafletLoading ||= new Promise((resolve, reject) => {
@@ -519,14 +538,102 @@ function drawMarkers() {
       .on('click', () => openViewer(c.id))
       .addTo(markers);
   }
+  if (routeLine) { routeLine.remove(); routeLine = null; }
+  if (state.route) {
+    routeLine = L.polyline(state.route.coords, {renderer: L.svg(), className: 'route-line', color: '#fccc0a', weight: 5, opacity: .9, interactive: false}).addTo(map);
+    if (!state.route.fitted) { map.fitBounds(routeLine.getBounds(), {padding: [30, 30]}); state.route.fitted = true; }
+  }
   if (meDot) meDot.remove();
-  if (state.here) meDot = L.circleMarker([state.here.lat, state.here.lng], {radius: 9, weight: 3, color: '#fff', fillColor: '#2e8bff', fillOpacity: 1}).bindTooltip('You').addTo(map);
+  const me = state.route?.from || state.here;
+  if (me) meDot = L.circleMarker([me.lat, me.lng], {radius: 9, weight: 3, color: '#fff', fillColor: '#2e8bff', fillOpacity: 1}).bindTooltip('You').addTo(map);
+}
+
+// ---- route to a camera (free OSRM routing: road network and speed limits, no live traffic) ----
+const OSRM = 'https://router.project-osrm.org/route/v1/driving/';
+
+async function planRoute(from, to) {
+  const r = await fetch(`${OSRM}${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=geojson`);
+  if (!r.ok) throw new Error(`OSRM HTTP ${r.status}`);
+  const j = await r.json();
+  const route = j.code === 'Ok' && j.routes?.[0];
+  if (!route) throw new Error(`OSRM ${j.code}`);
+  return {coords: route.geometry.coordinates.map(([lng, lat]) => [lat, lng]), miles: route.distance / 1609.34, minutes: Math.round(route.duration / 60)};
+}
+
+// Cameras within `meters` of the route line, ordered by how far along the route they sit.
+// Works in flat local meters, which is accurate enough across a city.
+function camsAlongRoute(coords, cams, meters = 100) {
+  const kx = Math.cos(coords[0][0] * Math.PI / 180) * 111320, ky = 110540;
+  const pts = coords.map(([lat, lng]) => [lng * kx, lat * ky]);
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const [x0, x1, y0, y1] = [Math.min(...xs) - meters, Math.max(...xs) + meters, Math.min(...ys) - meters, Math.max(...ys) + meters];
+  const segs = [];
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, ay] = pts[i - 1], dx = pts[i][0] - ax, dy = pts[i][1] - ay, len = Math.hypot(dx, dy);
+    segs.push({ax, ay, dx, dy, len, start: total});
+    total += len;
+  }
+  const found = [];
+  for (const c of cams) {
+    const px = c.lng * kx, py = c.lat * ky;
+    if (px < x0 || px > x1 || py < y0 || py > y1) continue;
+    let best = Infinity, along = 0;
+    for (const s of segs) {
+      const t = s.len ? Math.max(0, Math.min(1, ((px - s.ax) * s.dx + (py - s.ay) * s.dy) / s.len ** 2)) : 0;
+      const d = Math.hypot(px - (s.ax + t * s.dx), py - (s.ay + t * s.dy));
+      if (d < best) { best = d; along = s.start + t * s.len; }
+    }
+    if (best <= meters) found.push([along, c]);
+  }
+  return found.sort((a, b) => a[0] - b[0]).map(([, c]) => c);
+}
+
+function locate() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) { reject(new Error('This browser can’t share your location.')); return; }
+    navigator.geolocation.getCurrentPosition(
+      p => resolve({lat: p.coords.latitude, lng: p.coords.longitude}),
+      err => reject(new Error(err.code === 1 ? 'Location permission was denied.' : 'Couldn’t get your location. Location only works on https or localhost.')),
+      {timeout: 10000, maximumAge: 60000});
+  });
+}
+
+let routing = false;
+async function startRoute(cam) {
+  if (routing) return;
+  routing = true;
+  say('Planning a route…');
+  try {
+    let from, plan;
+    try { from = state.here || await locate(); } catch (e) { say(e.message); return; }
+    try { plan = await planRoute(from, cam); } catch { say('Couldn’t plan a route right now.'); return; }
+    const cams = camsAlongRoute(plan.coords, state.cams).filter(c => c.id !== cam.id).concat(cam); // destination last
+    state.route = {to: cam, from, ...plan, cams, fitted: false};
+    say('');
+    if (dlg.open) dlg.close();
+    $('#routeinfo').textContent = `Route to ${cam.name}: ${plan.miles.toFixed(1)} mi, about ${plan.minutes} min without traffic, ${cams.length} camera${cams.length === 1 ? '' : 's'} on the way`;
+    $('#routeApple').href = `https://maps.apple.com/?saddr=${from.lat},${from.lng}&daddr=${cam.lat},${cam.lng}&dirflg=d`;
+    $('#routebar').hidden = false;
+    closePanels();
+    refresh();
+  } finally {
+    routing = false;
+  }
+}
+
+// The route never changes search, filter or Nearest first, so ending it brings back whatever showed before.
+function endRoute() {
+  state.route = null;
+  $('#routebar').hidden = true;
+  refresh();
 }
 
 function setView(view) {
   state.view = view;
   save();
   $('#viewBtn').textContent = view === 'map' ? 'Grid' : 'Map';
+  $('#routeView').textContent = view === 'map' ? 'Show cameras' : 'Show on map';
   document.body.classList.toggle('map-mode', view === 'map');
   $('#grid').hidden = view !== 'grid';
   $('#map').hidden = view !== 'map';
@@ -551,10 +658,13 @@ $('#clear').addEventListener('click', () => {
 });
 // one panel open at a time; the button shows which
 const panels = [[$('#searchBtn'), $('#searchPanel')], [$('#setBtn'), $('#setPanel')]];
+function closePanels() {
+  for (const [b, p] of panels) { p.hidden = true; b.setAttribute('aria-expanded', 'false'); }
+}
 for (const [btn, panel] of panels) {
   btn.addEventListener('click', () => {
     const open = panel.hidden;
-    for (const [b, p] of panels) { p.hidden = true; b.setAttribute('aria-expanded', 'false'); }
+    closePanels();
     panel.hidden = !open;
     btn.setAttribute('aria-expanded', String(open));
     if (open && panel.id === 'searchPanel') $('#q').focus();
@@ -576,19 +686,19 @@ $('#grid').addEventListener('click', e => {
 });
 $('#near').addEventListener('click', () => {
   if (state.here) { state.here = null; $('#near').setAttribute('aria-pressed', 'false'); say(''); refresh(); return; }
-  if (!navigator.geolocation) { say('This browser can’t share your location.'); return; }
   say('Finding your location…');
-  navigator.geolocation.getCurrentPosition(p => {
-    state.here = {lat: p.coords.latitude, lng: p.coords.longitude};
+  locate().then(here => {
+    state.here = here;
     $('#near').setAttribute('aria-pressed', 'true');
-    const nearest = Math.min(...state.cams.map(c => miles(state.here, c)));
+    const nearest = Math.min(...state.cams.map(c => miles(here, c)));
     say(nearest > 30 ? `You’re about ${Math.round(nearest)} miles from the nearest camera. Sorted by distance anyway.` : '');
     refresh();
-    if (map && state.view === 'map') map.flyTo([state.here.lat, state.here.lng], 15);
-  }, err => {
-    say(err.code === 1 ? 'Location permission was denied.' : 'Couldn’t get your location. Location only works on https or localhost.');
-  }, {timeout: 10000, maximumAge: 60000});
+    if (map && state.view === 'map') map.flyTo([here.lat, here.lng], 15);
+  }, e => say(e.message));
 });
+$('#vroute').addEventListener('click', () => state.open && startRoute(state.open));
+$('#routeView').addEventListener('click', () => setView(state.view === 'map' ? 'grid' : 'map'));
+$('#routeEnd').addEventListener('click', endRoute);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); if (state.open) viewerFrame(); } });
 function openFromHash() {
   const m = location.hash.match(/^#cam-(.+)$/);

@@ -12,11 +12,15 @@ Watch New York City's ~980 public NYC DOT traffic cameras live, in your browser.
 
 In the big viewer, swipe the picture left or right to change cameras. **Near me** asks for your location the first time you tap it.
 
-- **Grid**: a wall of live cameras. Only the ones on screen refresh, every 5 s to 1 min (your choice).
-- **Map**: every camera as a dot, colored by borough. Click one to watch it.
-- **Viewer**: click any camera for a big view that updates every 2 seconds (as fast as NYC DOT's snapshots change). Swipe, or use ← →, to flip through cameras, and Esc to close. It also has an "Open in Google Maps" link, and a full-screen button on browsers that allow it.
-- **Search** by street ("broadway 42", "york avenue east 60th"), **filter** by borough, and **star** cameras to keep them under *Saved*. Saved cameras stay in your browser between visits.
-- **Near me** sorts cameras by distance from you.
+- **Grid**: a wall of live cameras with their names on the pictures (edge to edge on phones). Only the ones on screen refresh: every 5 s to 1 min, or **Live** every 2 s. Live uses about 30 MB an hour for each camera on screen.
+- **Viewer**: tap any camera for a big view that checks for a new picture every second. NYC DOT posts one about every 2 seconds, and the viewer uses about 60 MB an hour. Swipe, or use ← →, to flip through cameras, and Esc to close. It also has an "Open in Google Maps" link, and a full-screen button on browsers that allow it.
+- **Route**: tap **Route** in the viewer to plan a drive from where you are to that camera.
+  - It shows the distance, the drive time without traffic, and every camera within about a block of the way, in driving order. Flip through them in the viewer to see the traffic yourself, or tap **Show on map** to see the route line.
+  - **Drive in Apple Maps** opens turn-by-turn directions with live traffic.
+  - Routes come from the free [OSRM](https://project-osrm.org) service, which plans by road type and speed limits, not live traffic.
+- **Map**: every camera as a dot, colored by borough. Tap one to watch it.
+- **Search** (top bar): find a street ("broadway 42", "york avenue east 60th"), filter by borough, or sort **Nearest first**. A line under the bar says what's narrowing the list, with **Clear**.
+- **Saved**: star cameras to keep them under **Saved**. The app opens there whenever you have some. Saved cameras stay in that browser only: on iPhone, Safari and the home-screen app keep separate lists.
 - Each open camera has its own link (`index.html#cam-<id>`), so you can bookmark or share a corner.
 
 ## Run it on your own computer
@@ -47,6 +51,7 @@ Then open http://localhost:8000. The server fetches the current camera list from
 ## Where the data comes from
 
 - Camera list and images: NYC DOT's public traffic camera service, `https://webcams.nyctmc.org/api/cameras` and `…/api/cameras/<id>/image`. These are the same feeds NYC DOT publishes at webcams.nyctmc.org.
+- Routes: the free OSRM demo server (`router.project-osrm.org`), only when you tap Route.
 - The map uses [Leaflet](https://leafletjs.com) 1.9.4, loaded from unpkg only when you open the map. Map tiles come from Esri's Dark Gray Canvas. The map needs internet; the grid only needs NYC DOT.
 
 The images are low-resolution stills (352×240) that update about every 2 seconds. They are not video.
@@ -58,6 +63,7 @@ Browser tests drive real Chromium with [Playwright](https://playwright.dev) agai
 ```sh
 node tests/app.test.js "file://$PWD/index.html"      # desktop: grid, search, viewer, Saved, map
 node tests/iphone.test.js "file://$PWD/index.html"   # iPhone 13 layout, home-screen tags, swipe
+node tests/route.test.js "file://$PWD/index.html"    # route to a camera (also needs the OSRM service)
 ```
 
 Pass `http://localhost:8000/` (with `server.py` running) or the live site's address instead of the `file://` path to test those. Set `SHOTS=/some/folder` to also save screenshots.
