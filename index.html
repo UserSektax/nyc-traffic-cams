@@ -2,11 +2,19 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>NYC traffic cams</title>
 <meta name="description" content="Watch New York City's public NYC DOT traffic cameras live: a searchable camera wall and map covering all five boroughs.">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="NYC Cams">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
 <style>
-:root{color-scheme:dark;--bg:#0d0e10;--panel:#17191d;--field:#1d2025;--line:#30343b;--ink:#f4f4f2;--mute:#a3a7ae;--yellow:#fccc0a;--red:#ee352e;--tile:260px}
+:root{--st:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);color-scheme:dark;--bg:#0d0e10;--panel:#17191d;--field:#1d2025;--line:#30343b;--ink:#f4f4f2;--mute:#a3a7ae;--yellow:#fccc0a;--red:#ee352e;--tile:260px}
 body[data-size=s]{--tile:180px}body[data-size=l]{--tile:400px}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -16,7 +24,7 @@ button{cursor:pointer}
 :focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 a{color:var(--ink)}
 
-header{position:sticky;top:0;z-index:1000;background:#000;padding:12px 16px 14px;border-bottom:1px solid var(--line)}
+header{position:sticky;top:0;z-index:1000;background:#000;padding:calc(12px + var(--st)) calc(16px + var(--sr)) 14px calc(16px + var(--sl));border-bottom:1px solid var(--line)}
 header::before{content:"";display:block;height:2px;background:#fff;margin-bottom:12px}
 .top{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px}
 h1{margin:0;font-size:clamp(28px,4vw,40px);line-height:1.05;font-weight:700;letter-spacing:-.01em}
@@ -44,7 +52,7 @@ select,#near{height:44px;padding:0 10px;background:var(--field);border:1px solid
 .bullet{flex:none;display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;color:#fff;font-weight:700;font-size:12px;letter-spacing:-.02em}
 .star-ico{color:var(--yellow);font-size:18px;line-height:1}
 
-#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(var(--tile),100%),1fr));gap:12px;padding:16px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(var(--tile),100%),1fr));gap:12px;padding:16px calc(16px + var(--sr)) 16px calc(16px + var(--sl))}
 .tile{background:var(--panel);border-radius:10px;overflow:hidden;border:1px solid #22252a}
 .shot{position:relative;display:block;width:100%;aspect-ratio:22/15;padding:0;border:0;background:#050506 repeating-linear-gradient(135deg,#0b0c0e 0 10px,#08090a 10px 20px)}
 .shot img{display:block;width:100%;height:100%;object-fit:cover}
@@ -61,15 +69,15 @@ select,#near{height:44px;padding:0 10px;background:var(--field);border:1px solid
 #map{height:calc(100dvh - 200px);min-height:420px;background:#111}
 #map p{padding:48px 16px;text-align:center;color:var(--mute)}
 body.map-mode{height:100dvh;display:flex;flex-direction:column}
-body.map-mode main{flex:1;min-height:0}
+body.map-mode main{flex:1;min-height:0;padding-bottom:var(--sb)}
 body.map-mode #map{height:100%;min-height:0}
 body.map-mode footer{display:none}
 .leaflet-tooltip{font:13px/1.3 "Helvetica Neue",Helvetica,Arial,sans-serif}
 
-footer{padding:20px 16px 32px;color:var(--mute);font-size:13px;border-top:1px solid #1f2227}
+footer{padding:20px calc(16px + var(--sr)) calc(32px + var(--sb)) calc(16px + var(--sl));color:var(--mute);font-size:13px;border-top:1px solid #1f2227}
 footer p{margin:0 0 6px;max-width:80ch}
 
-dialog{padding:0;border:0;border-radius:12px;background:#000;color:var(--ink);width:min(1100px,100vw);max-width:100vw;max-height:100dvh;overflow:auto}
+dialog{padding:var(--st) var(--sr) var(--sb) var(--sl);border:0;border-radius:12px;background:#000;color:var(--ink);width:min(1100px,100vw);max-width:100vw;max-height:100dvh;overflow:auto}
 dialog::backdrop{background:rgb(0 0 0/.82)}
 .vhead{display:flex;align-items:center;gap:10px;padding:10px 8px 10px 14px}
 #vname{margin:0;flex:1;font-size:clamp(18px,2.4vw,24px);line-height:1.2}
@@ -88,7 +96,7 @@ dialog::backdrop{background:rgb(0 0 0/.82)}
 #vstage:fullscreen{max-height:none;width:100%;height:100%;aspect-ratio:auto}
 
 @media (max-width:700px){
-  header{position:static;padding:10px 12px 12px}
+  header{position:static;padding:calc(10px + var(--st)) calc(12px + var(--sr)) 12px calc(12px + var(--sl))}
   header::before{margin-bottom:10px}
   h1{font-size:26px;flex:1}
   .views button{padding:0 14px}
@@ -98,7 +106,7 @@ dialog::backdrop{background:rgb(0 0 0/.82)}
   .chips{width:100%}
   .opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
   .opts .lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  #grid{padding:10px;gap:10px}
+  #grid{padding:10px calc(10px + var(--sr)) 10px calc(10px + var(--sl));gap:10px}
   dialog{border-radius:0;width:100vw}
   .opts{width:100%}
   .opts select,#near{width:100%}
@@ -151,7 +159,7 @@ dialog::backdrop{background:rgb(0 0 0/.82)}
 <footer>
   <p>Live images from the public NYC DOT traffic camera network (webcams.nyctmc.org). Snapshots update about every 2 seconds; only cameras on screen are refreshed.</p>
   <p id="source"></p>
-  <p>Keys in the viewer: ← → switch cameras, Esc closes.</p>
+  <p>In the viewer, swipe the picture or press ← → to switch cameras. Esc closes.</p>
 </footer>
 
 <dialog id="viewer" aria-labelledby="vname">
@@ -223,7 +231,8 @@ function words(text) {
 // ---- load the camera list: live via server.py when available, else the bundled copy ----
 async function loadCameras() {
   let cams = null, source = '';
-  if (location.protocol.startsWith('http')) {
+  // server.py answers api/cameras; static hosts such as GitHub Pages don't, so don't ask them.
+  if (location.protocol.startsWith('http') && !location.hostname.endsWith('github.io')) {
     try {
       const r = await fetch('api/cameras', {cache: 'no-store'});
       if (r.ok) { const j = await r.json(); if (Array.isArray(j) && j.length) { cams = j; source = 'Camera list: live from NYC DOT.'; } }
@@ -232,7 +241,7 @@ async function loadCameras() {
   if (!cams) {
     const b = window.NYC_CAMERAS;
     cams = b && Array.isArray(b.cameras) ? b.cameras : [];
-    source = b ? `Camera list: saved ${b.saved}. Run server.py for the live list.` : 'Camera list missing: keep cameras.js next to index.html.';
+    source = b ? `Camera list: saved ${b.saved}.` : 'Camera list missing: keep cameras.js next to index.html.';
   }
   state.cams = cams
     .filter(c => c && c.id && c.name && Number.isFinite(+c.lat) && Number.isFinite(+c.lng))
@@ -414,7 +423,16 @@ dlg.addEventListener('keydown', e => {
 $('#vclose').addEventListener('click', () => dlg.close());
 $('#vprev').addEventListener('click', () => step(-1));
 $('#vnext').addEventListener('click', () => step(1));
+let touch = null;
+stage.addEventListener('touchstart', e => { const t = e.changedTouches[0]; touch = {x: t.clientX, y: t.clientY}; }, {passive: true});
+stage.addEventListener('touchend', e => {
+  if (!touch) return;
+  const t = e.changedTouches[0], dx = t.clientX - touch.x, dy = t.clientY - touch.y;
+  touch = null;
+  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1);
+}, {passive: true});
 $('#vstar').addEventListener('click', () => state.open && toggleFav(state.open.id));
+$('#vfull').hidden = !(document.fullscreenEnabled || document.webkitFullscreenEnabled);
 $('#vfull').addEventListener('click', () => {
   const req = stage.requestFullscreen || stage.webkitRequestFullscreen;
   if (document.fullscreenElement) document.exitFullscreen();
