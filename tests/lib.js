@@ -67,6 +67,33 @@ const FAKE_YT = `window.YT = { Player: function (el, opts) {
 if (window.onYouTubeIframeAPIReady) window.onYouTubeIframeAPIReady();`;
 const fakeYouTube = ctx => ctx.route('**/www.youtube.com/iframe_api', r => r.fulfill({ contentType: 'text/javascript', body: FAKE_YT }));
 
+// Traffic lights: keeps lights.js's list but swaps its relay address for `relay` ('' turns the feature off),
+// optionally adding `extra` entries. Relay requests are answered from `pictures[id]`, looked up as each
+// request arrives so a test can swap pictures mid-run: a Buffer (a JPEG), or an async function returning
+// {status, body, contentType} (one that never resolves leaves the request hanging). Other ids get a gray
+// picture. NYC DOT pictures are stubbed gray too. Returns {requests}: every camera id the relay was asked for.
+async function lightsSetup(ctx, { relay = 'https://relay.invalid', pictures = {}, extra = [] } = {}) {
+  const requests = [];
+  const gray = await makeJpeg(ctx.browser(), 'rgb(128,128,128)');
+  await ctx.addInitScript(([r, more]) => {
+    let v;
+    Object.defineProperty(window, 'NYC_LIGHTS', { configurable: true, get: () => v,
+      set: x => { v = { ...x, relay: r, lights: [...x.lights, ...more] }; } });
+  }, [relay, extra]);
+  await ctx.route('**/webcams.nyctmc.org/api/cameras/**', route => route.fulfill({ contentType: 'image/jpeg', body: gray }));
+  if (relay) {
+    await ctx.route(relay + '/**', async route => {
+      const id = decodeURIComponent(new URL(route.request().url()).pathname.slice(1));
+      requests.push(id);
+      const p = pictures[id];
+      const res = !p ? { status: 200, body: gray, contentType: 'image/jpeg' }
+        : Buffer.isBuffer(p) ? { status: 200, body: p, contentType: 'image/jpeg' } : await p();
+      await route.fulfill({ ...res, headers: { 'access-control-allow-origin': '*' } }).catch(() => {});
+    });
+  }
+  return { requests };
+}
+
 const camId = (page, name) => page.evaluate(n => window.NYC_CAMERAS.cameras.find(c => c.name === n).id, name);
 
-module.exports = { BASE, devices, launch, check, run, trackErrors, openSearch, shot, camId, makeJpeg, fakeYouTube };
+module.exports = { BASE, devices, launch, check, run, trackErrors, openSearch, shot, camId, makeJpeg, fakeYouTube, lightsSetup };
