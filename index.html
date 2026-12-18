@@ -102,6 +102,8 @@ dialog::backdrop{background:rgb(0 0 0/.82)}
 #vprev{left:8px}#vnext{right:8px}
 .vfoot{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:10px 14px 14px;color:var(--mute);font-size:14px}
 #vstatus{flex:1}
+.vacts{display:flex;flex-wrap:wrap;gap:8px}
+#vtour[aria-pressed=true]{border-color:var(--yellow);color:var(--yellow)}
 #vmsg{flex-basis:100%;margin:0;color:var(--yellow)}
 #vmsg:empty{display:none}
 .live{display:inline-block;width:9px;height:9px;border-radius:50%;background:#2ecc71;margin-right:6px;vertical-align:1px}
@@ -205,7 +207,6 @@ dialog.stream #vyt{display:inline}
   <div class="vhead">
     <span id="vbullet" class="bullet"></span>
     <h2 id="vname"></h2>
-    <button type="button" id="vroute" class="icon">Route</button>
     <button type="button" id="vstar" class="icon" aria-pressed="false" aria-label="Save camera">★</button>
     <button type="button" id="vfull" class="icon" aria-label="Full screen">⛶</button>
     <button type="button" id="vclose" class="icon" aria-label="Close">✕</button>
@@ -225,6 +226,10 @@ dialog.stream #vyt{display:inline}
     <button type="button" id="vprev2" class="icon" aria-label="Previous">‹</button>
     <button type="button" id="vnext2" class="icon" aria-label="Next">›</button>
     <span id="vstatus"></span>
+    <div class="vacts">
+      <button type="button" id="vtour" class="tool" aria-pressed="false">▶ Tour</button>
+      <button type="button" id="vroute" class="tool">Route</button>
+    </div>
     <a id="vyt" href="#" target="_blank" rel="noopener">Watch on YouTube</a>
     <a id="vmaplink" href="#" target="_blank" rel="noopener">Open in Google Maps</a>
     <p id="vmsg" role="status"></p>
@@ -640,7 +645,35 @@ function step(dir) {
   if (next) openViewer(next.id);
 }
 
+// ---- tour: step through the list by itself, keeping the screen awake where the browser allows ----
+const TOUR_MS = 10000;
+let tourTimer = null, wake = null;
+async function keepAwake() {
+  try { wake = await navigator.wakeLock?.request('screen'); } catch { wake = null; }
+}
+function startTour() {
+  clearInterval(tourTimer);
+  tourTimer = setInterval(() => step(1), TOUR_MS);
+  $('#vtour').setAttribute('aria-pressed', 'true');
+  $('#vtour').textContent = '■ Stop';
+  keepAwake();
+}
+function stopTour() {
+  if (!tourTimer) return;
+  clearInterval(tourTimer);
+  tourTimer = null;
+  $('#vtour').setAttribute('aria-pressed', 'false');
+  $('#vtour').textContent = '▶ Tour';
+  wake?.release().catch(() => {});
+  wake = null;
+}
+function nudgeTour() { if (tourTimer) startTour(); } // a step by hand gets its full 10 s
+function userStep(dir) { step(dir); nudgeTour(); }
+$('#vtour').addEventListener('click', () => (tourTimer ? stopTour() : startTour()));
+
 dlg.addEventListener('close', () => {
+  stopTour();
+  if (dlg.open) return; // the close event arrives a moment late: a camera may already have opened again
   clearInterval(vtimer);
   state.open = null;
   clearStage();
@@ -654,14 +687,14 @@ dlg.addEventListener('close', () => {
 });
 dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
 dlg.addEventListener('keydown', e => {
-  if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
-  if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
+  if (e.key === 'ArrowLeft') { e.preventDefault(); userStep(-1); }
+  if (e.key === 'ArrowRight') { e.preventDefault(); userStep(1); }
 });
 $('#vclose').addEventListener('click', () => dlg.close());
-$('#vprev').addEventListener('click', () => step(-1));
-$('#vnext').addEventListener('click', () => step(1));
-$('#vprev2').addEventListener('click', () => step(-1));
-$('#vnext2').addEventListener('click', () => step(1));
+$('#vprev').addEventListener('click', () => userStep(-1));
+$('#vnext').addEventListener('click', () => userStep(1));
+$('#vprev2').addEventListener('click', () => userStep(-1));
+$('#vnext2').addEventListener('click', () => userStep(1));
 // swipe left or right to change camera: on the picture, and on the footer (a stream's video takes its own touches)
 function swipeable(el) {
   let touch = null;
@@ -670,7 +703,7 @@ function swipeable(el) {
     if (!touch) return;
     const t = e.changedTouches[0], dx = t.clientX - touch.x, dy = t.clientY - touch.y;
     touch = null;
-    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1);
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) userStep(dx < 0 ? 1 : -1);
   }, {passive: true});
 }
 swipeable(stage);
@@ -905,7 +938,7 @@ $('#near').addEventListener('click', () => {
 $('#vroute').addEventListener('click', () => state.open && startRoute(state.open));
 $('#routeView').addEventListener('click', () => setView(state.view === 'map' ? 'grid' : 'map'));
 $('#routeEnd').addEventListener('click', endRoute);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); if (state.open) viewerFrame(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); if (state.open) viewerFrame(); if (tourTimer) keepAwake(); } });
 function openFromHash() {
   const m = location.hash.match(/^#cam-(.+)$/);
   if (m && state.byId.has(decodeURIComponent(m[1]))) openViewer(decodeURIComponent(m[1]));
