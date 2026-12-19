@@ -48,6 +48,7 @@ run(async () => {
   await ctx.route('**/data.cityofnewyork.us/resource/fhrw-4uyv.json**', r => { asked.n311++; r.fulfill(json([
     { latitude: '40.7580', longitude: '-73.9855', complaint_type: 'Street Condition' }, { latitude: '40.7581', longitude: '-73.9856', complaint_type: 'Illegal Parking' },
     { latitude: '40.70', longitude: '-73.95', complaint_type: 'Sewer' }])); });
+  await ctx.route('**/data.cityofnewyork.us/resource/inkn-q76z.json**', r => r.fulfill(json([]))); // one-way streets: none here
   await ctx.route('**/data.cityofnewyork.us/resource/i6b5-j7bu.json**', r => { asked.work++; r.fulfill(json([
     { the_geom: { type: 'MultiLineString', coordinates: [[[-73.9870, 40.7575], [-73.9850, 40.7590]]] }, onstreetname: 'WEST 45 STREET', fromstreetname: '7 AVENUE',
       tostreetname: 'BROADWAY', purpose: 'MAJOR INSTALLATIONS - TELEPHONE', work_end_date: '2027-03-08T00:00:00.000' }])); });
