@@ -352,6 +352,45 @@ function trainText(t) {
   const where = t.s === 'a' ? `At ${plain(a?.name || 'a station')}` : `Next stop ${plain(b?.name || '')}, ${m < 1 ? 'arriving now' : `${m} min`}`;
   return `<div class="subpop"><div class="bhead">${badge(t.r)}<h2>to ${esc(plain(t.to || 'its last stop'))}</h2></div><p>${esc(where)}</p></div>`;
 }
+// Which way a train is headed, in degrees clockwise from north (null when it can't tell). Between two known stops it's
+// the way from one to the next. The feed often names only the stop a train is at or coming to, so then it's the way
+// along the line from that stop toward the next one nearer the train's last stop (or into the last stop itself).
+const nearby = new Map(); // line -> stop id -> neighbouring stop ids on that line
+let nearbyAt = -1;
+function neighbours(line, id) {
+  if (nearbyAt !== edgesAt) { nearby.clear(); nearbyAt = edgesAt; }
+  if (!nearby.has(line)) {
+    const m = new Map();
+    for (const e of edges[line] || []) {
+      const [a, b] = e.split('>');
+      if (a === b) continue;
+      for (const [x, y] of [[a, b], [b, a]]) { if (!m.has(x)) m.set(x, new Set()); m.get(x).add(y); }
+    }
+    nearby.set(line, m);
+  }
+  return [...(nearby.get(line).get(id) || [])].map(n => byId.get(n)).filter(Boolean);
+}
+const terminals = new Map();
+function terminal(t) {
+  const k = `${t.r}|${t.to}`;
+  if (!terminals.has(k)) terminals.set(k, stations?.find(s => plain(s.name) === t.to && (s.lines.includes(t.r) || s.all.includes(t.r))) || null);
+  return terminals.get(k);
+}
+const bearing = (from, to) => {
+  const x = (to.lng - from.lng) * Math.cos(from.lat * Math.PI / 180), y = to.lat - from.lat;
+  return x || y ? Math.round(Math.atan2(x, y) * 180 / Math.PI + 360) % 360 : null;
+};
+function heading(t) {
+  const a = byId.get(t.a), b = byId.get(t.b);
+  if (t.s !== 'a' && a && b && a !== b) return bearing(a, b);
+  const at = t.s === 'a' ? a : b, end = terminal(t);
+  if (!at || !end) return null;
+  const near = neighbours(t.r, at.id).map(n => [n, miles(n, end)]).sort((x, y) => x[1] - y[1]);
+  if (!near.length) return null;
+  const here = miles(at, end);
+  if (near[0][1] < here) return bearing(at, near[0][0]);               // on toward the next stop
+  return here < near.at(-1)[1] ? bearing(near.at(-1)[0], at) : null;   // into the last stop, from the one before
+}
 function drawTrains() {
   trainLayer.clearLayers();
   marks = [];
@@ -359,7 +398,8 @@ function drawTrains() {
   for (const t of trains) {
     const at = shown(t.r) && place(t);
     if (!at) continue;
-    const m = L.marker(at, {pane: 'subtrains', keyboard: false, icon: L.divIcon({className: 'train', html: badge(t.r), iconSize: [20, 20]})})
+    const deg = heading(t), arrow = deg === null ? '' : `<i class="hd" style="transform:rotate(${deg}deg)"></i>`;
+    const m = L.marker(at, {pane: 'subtrains', keyboard: false, icon: L.divIcon({className: 'train', html: arrow + badge(t.r), iconSize: [20, 20]})})
       .bindPopup(() => trainText(t), {minWidth: 160}).on('popupopen', () => { openTrain = true; }).addTo(trainLayer);
     marks.push([m, t]);
   }
