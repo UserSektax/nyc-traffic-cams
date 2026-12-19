@@ -42,3 +42,39 @@ working, and nothing is charged.
 ```sh
 node --test relay/*.test.mjs   # the Worker's rules, with NYC DOT stubbed; no Cloudflare account needed
 ```
+
+# Alerts Worker
+
+`alerts-worker.js` gathers what's disrupting New York for the map's **Alerts** layer and keeps the last 24 hours for
+the replay slider. A cron trigger runs it every 5 minutes; the app reads `GET /now` and `GET /history`. It stores one
+list in a KV namespace (plus the street crossings it has looked up), and nothing about the people using the app.
+
+Sources: Notify NYC's notices, NYC permitted events that close streets, National Weather Service warnings and, when a
+key is set, 511NY. Notices name streets ("Broadway between West 125 Street and West 129 Street"), so the Worker finds
+where those streets meet on NYC's street centerline (NYC Open Data) and remembers the answer.
+
+## Set it up
+
+1. In Cloudflare, **Workers & Pages** → **Create** → **Create Worker**, name it `nyc-alerts`, deploy, then **Edit code**,
+   paste [`alerts-worker.js`](alerts-worker.js) and deploy.
+2. **Storage & Databases** → **KV** → create a namespace `nyc-alerts`. In the Worker's **Settings** → **Bindings**, add it
+   as a KV namespace binding named `ALERTS`.
+3. In the Worker's **Settings** → **Trigger events**, add a cron trigger `*/5 * * * *`.
+4. Put the Worker's address in `alerts.js` as `RELAY`.
+
+### 511NY traffic incidents (optional)
+
+511NY needs a free developer key: sign up at [511ny.org/developers](https://511ny.org/developers), then add it in the
+Worker's **Settings** → **Variables and Secrets** as a secret named `NY511_KEY`. Crashes, closures and roadwork in the
+five boroughs then show as bubbles too. Without it, `/now` lists `511ny` as `no key set` and everything else works.
+
+## Free limits
+
+One cron run every 5 minutes is 288 runs and about 300 KV writes a day, well inside the free plan. Each run looks up
+at most 30 new street crossings; the rest wait for the next run.
+
+## Test it
+
+```sh
+node --test relay/*.test.mjs   # the Worker's rules, with every service stubbed
+```

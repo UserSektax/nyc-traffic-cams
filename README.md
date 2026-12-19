@@ -29,6 +29,18 @@ In the big viewer, swipe the picture left or right to change cameras. Turn the p
 - **Radar** and **Speeds** (switches at the top right of the map, remembered): Radar lays NOAA's rain and snow radar over the map, updated every 5 minutes. Speeds draws NYC DOT's measured road speeds as coloured lines: red under 15 mph, amber 15 to 35, green 35 and up. Tap a line for its road and speed. It only shows readings from the last 30 minutes; when NYC's feed has stopped updating (as it has since Dec 11, 2026), it draws nothing and says when the last reading was.
 - **Crossings**: every bridge and tunnel camera on one board, under a heading per crossing (Brooklyn, Manhattan, Williamsburg and Queensboro bridges, the tunnels, the GWB, the Verrazzano and more). Find it under **Crossings** in Search. The tour and the viewer's arrows go through it crossing by crossing.
 - **Broken cameras**: every 3 hours a job checks every camera's picture. One that's frozen (the same picture a minute apart, which is also how NYC's "Camera error" screens look), sends no picture, or sends a garbled one gets a **DOWN** tag, moves to the end of the list, and the tour skips it. The viewer says what's wrong. On the map its pin is a hollow red-edged square drawn under the working ones, and hovering it says what's wrong; **Hide down** (top right of the map, remembered) leaves broken cameras off the map. A camera aimed at the pavement still counts as working. If the check stops for more than 36 hours, the app ignores its old list.
+- **Subway**: tap **Subway** for your saved stations: the next trains each way on every line there, service alerts, and the traffic cameras closest by (tap one to watch it). Tap **Search** while you're there to find any NYC subway or Staten Island Railway stop by name, by line or nearest first, and tap a stop to save it.
+  - On the **Map**, the **Subway** switch in the corner adds the lines, every stop and the trains moving between them. Tap a stop for its next trains, or a train to see where it's headed. Train positions are worked out from the timing in the MTA's feeds, so they're close, not exact.
+  - Picking lines under Search limits trains, alerts and the map to those lines.
+- **Alerts** (on the map, on from the start): red see-through bubbles over whatever is disrupting getting around right now, sized to what it affects: a fire or police activity is a block, a water main break or a closed stretch of road covers the blocks between its cross streets, a weather warning covers its whole area. New ones pulse for 15 minutes (not when your device asks for reduced motion). The **Alerts** switch counts them. Zoomed out, each has a dot you can tap.
+  - Tap a bubble for what it is, where it came from, how long ago, until when, and up to four **cameras nearby** to see it for yourself (they open in the viewer).
+  - **Your commute**: the bar along the bottom checks your saved routes (a bubble within about a block of the route) and the lines at your saved subway stations (an MTA service alert). A bubble on your route is outlined heavier, and **Show** zooms to them. With the Subway layer on, every line with a service alert gets a see-through red band.
+  - **🔔 Notify me** sends a notification when a new alert lands on your route or one of your lines. It works while the app is open (in a tab or on your home screen), not when it's closed.
+  - **Replay**: drag the slider to see what was going on at any point in the last 24 hours, in 5-minute steps; **Live** comes back.
+  - **311 reports**: a heat map of squares from the last 3 days of street-related 311 complaints (street and signal conditions, water and sewer, blocked driveways, illegal parking and more). Hover or tap a square for the counts. The city posts them about a day late.
+  - **Work zones**: zoom in to street level to see today's permitted street work as dashed orange lines (who's digging, and until when).
+  - **Scanner**: links to live NYC radio feeds (FDNY citywide dispatch, NYPD Bronx/Manhattan Transit, Hatzolah EMS, NOAA weather radio, and every NYC feed), opened on Broadcastify or OpenMHz in a new tab. Broadcastify retired its embeddable player in 2026 and blocks sites that relay its audio, so the app can't play them itself. Most NYPD channels are encrypted now, so police feeds are often quiet.
+  - Sources: Notify NYC (the city's emergency notices), NYC permitted events that close streets, National Weather Service warnings, and 511NY incidents once a free 511NY key is set (see [`relay/`](relay/README.md)). They're gathered every 5 minutes by a second Cloudflare Worker. Citizen doesn't offer its alerts to other apps, so they aren't included.
 - **Search** (top bar): find a street ("broadway 42", "york avenue east 60th"), filter by borough, or sort **Nearest first**. A line under the bar says what's narrowing the list, with **Clear**.
 - **Saved**: star cameras to keep them under **Saved**. The app opens there whenever you have some. Saved cameras stay in that browser only: on iPhone, Safari and the home-screen app keep separate lists.
 - **Share**: share a camera (in the viewer), your Saved list (**Share list** at the top of Saved) or a route (on the route bar). On iPhone this opens the share sheet; elsewhere it copies the link. Opening a shared list shows those cameras with **Add to my Saved** and **Close**, and never replaces your own Saved. A shared route plans from the sharer's starting point. Each open camera also has its own link (`index.html#cam-<id>`), so you can bookmark a corner.
@@ -62,6 +74,9 @@ Then open http://localhost:8000. The server fetches the current camera list from
 | `down.js` | Cameras whose picture looked broken at the last check, and when that was. Written by `server.py --down`. |
 | `lights.js` | The cameras that see a traffic light: where the light is in the picture, which traffic it controls, and the relay address. |
 | `relay/` | The relay that lets the app read camera pictures (a Cloudflare Worker), with setup steps. |
+| `alerts.js` | The Alerts part of the map: bubbles, your commute, notifications, replay, 311 reports and work zones. Its data comes from the Alerts Worker (address at the top) and NYC Open Data. |
+| `relay/alerts-worker.js` | The Alerts Worker: gathers the disruptions every 5 minutes and keeps 24 hours of them, with setup steps in `relay/README.md`. |
+| `subway.js` | The subway part: station boards, alerts, station search, and the map's stops, lines and trains. Its data comes from the Subway Board Worker (address at the top). |
 | `streams.js` | The live video streams (YouTube video id, name, location). If EarthCam restarts a stream, its new id goes here. |
 | `server.py` | Optional local server that serves the app plus a live `/api/cameras`, refreshes `cameras.js` (`--update`) and `down.js` (`--down`). Python standard library only. |
 | `.github/workflows/update-cameras.yml` | Weekly job that refreshes `cameras.js`. |
@@ -75,6 +90,8 @@ Then open http://localhost:8000. The server fetches the current camera list from
 - Road speeds: NYC DOT's "Traffic Speeds" feed on NYC Open Data (`data.cityofnewyork.us`, dataset `i4gi-tjb9`), only while Speeds is on.
 - Routes: the free OSRM demo server (`router.project-osrm.org`), only when you tap Route.
 - Traffic light colours: read in your browser from the same NYC DOT pictures, fetched through the relay in `relay/` (a Cloudflare Worker).
+- Subway times, alerts and train positions: the MTA's live feeds, read by the Subway Board Worker on Cloudflare (`winter-wood-6781`).
+- Alerts: Notify NYC (`a858-nycnotify.nyc.gov`), NYC Open Data's permitted events (`tvpp-9vvx`) and street centerline (`inkn-q76z`, to place street names), the National Weather Service (`api.weather.gov`) and, with a key, 511NY, read by the Alerts Worker on Cloudflare (`nyc-alerts`). 311 reports (`fhrw-4uyv`) and street work zones (`i6b5-j7bu`) come straight from NYC Open Data, only while their switches are on.
 - Live video: [EarthCam](https://www.youtube.com/@EarthCam) on YouTube, played with YouTube's embedded player (privacy-enhanced mode, youtube-nocookie.com).
 - The map uses [Leaflet](https://leafletjs.com) 1.9.4, loaded from unpkg only when you open the map. Map tiles come from Esri's Light Gray Canvas. The map needs internet; the grid only needs NYC DOT.
 
@@ -95,6 +112,7 @@ node tests/share.test.js "file://$PWD/index.html"    # share links (clipboard an
 node tests/theme.test.js "file://$PWD/index.html"    # theme: colours, readable text everywhere, square pins, scan line
 node tests/cones.test.js "file://$PWD/index.html"    # view cones on the map: data, placement, direction, zoom
 node tests/lights.test.js "file://$PWD/index.html"   # traffic lights (the relay is stubbed with saved camera pictures)
+node tests/subway.test.js "file://$PWD/index.html"   # subway boards, search, map layer (the Worker is stubbed)
 node tests/relay-live.test.js "https://usersektax.github.io/nyc-traffic-cams/"  # the real relay reads real lights (served from this folder)
 node tests/lights-data.test.js                       # lights.js: light positions, directions, saved pictures
 node --test relay/*.test.mjs                         # the relay Worker (no Cloudflare account needed)
@@ -103,6 +121,7 @@ node tests/map-down.test.js "file://$PWD/index.html" # broken cameras on the map
 node tests/waze.test.js "file://$PWD/index.html"     # the viewer's Waze link
 node tests/crossings.test.js "file://$PWD/index.html" # the Crossings board
 node tests/overlays.test.js "file://$PWD/index.html"  # the map's Radar and Speeds switches
+node tests/alerts.test.js "file://$PWD/index.html"    # alerts: bubbles, commute, cameras nearby, replay, notifications, 311, work zones (all stubbed)
 python3 -m unittest -q tests/update_test.py           # refreshing cameras.js safely
 python3 -m unittest -q tests/down_test.py             # the broken-camera check's rules
 ```
