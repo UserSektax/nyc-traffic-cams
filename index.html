@@ -93,6 +93,7 @@ a.tool{color:var(--ink);text-decoration:none}
 .tile.down .tag{background:var(--ink);color:var(--bg)}
 .tile.down .shot img{opacity:.5;filter:grayscale(1)}
 #vdown{margin:0;color:var(--red);font-size:14px}
+.pin-down{color:var(--red);font-size:12px}
 .meta{display:flex;align-items:center;gap:8px;padding:0 0 0 1px}
 .name{flex:1;font-size:15px;line-height:1.3;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dist{color:var(--mute);font-size:13px;flex:none}
@@ -369,7 +370,7 @@ const state = {
   rate: saved.rate === 2 ? 1 : Number.isFinite(saved.rate) ? saved.rate : 10, // Live used to be every 2 s
   size: saved.size || 'm',
   view: saved.view === 'map' ? 'map' : 'grid',
-  layers: {radar: !!saved.layers?.radar, speeds: !!saved.layers?.speeds}, // map overlays that are switched on
+  layers: {radar: !!saved.layers?.radar, speeds: !!saved.layers?.speeds, hideDown: !!saved.layers?.hideDown}, // map overlays that are switched on; hideDown: broken cameras left off the map
   fav: new Set(Array.isArray(saved.fav) ? saved.fav : []),
   routes: (Array.isArray(saved.routes) ? saved.routes : []) // saved routes: {name, from: {lat, lng}, to: camera id}
     .filter(r => r && typeof r.name === 'string' && r.to && Number.isFinite(r.from?.lat) && Number.isFinite(r.from?.lng)),
@@ -1086,7 +1087,9 @@ function setupOverlays() {
   const Switches = L.Control.extend({onAdd() {
     const d = L.DomUtil.create('div', 'layers');
     d.innerHTML = '<button type="button" id="lyRadar" class="tool" aria-pressed="false">Radar</button>'
-      + '<button type="button" id="lySpeeds" class="tool" aria-pressed="false">Speeds</button><p id="lyNote" role="status" hidden></p>';
+      + '<button type="button" id="lySpeeds" class="tool" aria-pressed="false">Speeds</button>'
+      + (DOWN.size ? '<button type="button" id="lyDown" class="tool" aria-pressed="false" title="Leave cameras that look broken off the map">Hide down</button>' : '')
+      + '<p id="lyNote" role="status" hidden></p>';
     L.DomEvent.disableClickPropagation(d);
     return d;
   }});
@@ -1096,6 +1099,13 @@ function setupOverlays() {
     save();
     applyOverlays();
   });
+  $('#lyDown')?.addEventListener('click', () => {
+    state.layers.hideDown = !state.layers.hideDown;
+    save();
+    $('#lyDown').setAttribute('aria-pressed', state.layers.hideDown);
+    drawMarkers();
+  });
+  $('#lyDown')?.setAttribute('aria-pressed', state.layers.hideDown);
   applyOverlays();
 }
 function applyOverlays() {
@@ -1178,22 +1188,28 @@ function drawCones() {
   cones.clearLayers();
   if (map.getZoom() < CONE_ZOOM) return;
   const view = map.getBounds().pad(.2);
-  for (const c of state.list) {
+  for (const c of onMap()) {
     const b = FACING[c.id];
     if (b !== undefined && view.contains([c.lat, c.lng])) cone(c, b).addTo(cones).getElement()?.setAttribute('data-cam', c.id);
   }
 }
+// A broken camera's pin: an outlined square with a dashed edge and no fill, so it reads as "not working" at a glance.
+const DOWN_PIN = {radius: 6, weight: 2, color: '#8a2e1f', dashArray: '3 2', fillColor: '#e4dfca', fillOpacity: .9};
+const onMap = () => state.layers.hideDown ? state.list.filter(c => !isDown(c)) : state.list;
 function drawMarkers() {
   if (!map) return;
   markers.clearLayers();
   pins.clear();
   const lit = lightsOn();
-  for (const c of state.list) {
-    const light = lit && LIGHTS.has(c.id);
-    const pin = squareMarker([c.lat, c.lng], isStream(c) ? {radius: 8, weight: 2, color: '#e4dfca', fillColor: '#8a2e1f', fillOpacity: 1}
+  // Broken cameras are drawn first (under the working ones) as hollow dashed squares, or left off when hidden.
+  for (const c of [...onMap().filter(isDown), ...onMap().filter(c => !isDown(c))]) {
+    const down = isDown(c), light = !down && lit && LIGHTS.has(c.id);
+    const pin = squareMarker([c.lat, c.lng], down ? DOWN_PIN
+      : isStream(c) ? {radius: 8, weight: 2, color: '#e4dfca', fillColor: '#8a2e1f', fillOpacity: 1}
       : light ? {radius: 7, weight: 2, color: '#e4dfca', fillColor: SIG[lightState.get(c.id)] || '#3b3830', fillOpacity: 1}
       : {radius: 6, weight: 1.5, color: '#e4dfca', fillColor: '#3b3830', fillOpacity: 1})
-      .bindTooltip(esc(c.name), {direction: 'top', offset: [0, -6]})
+      .bindTooltip(down ? `${esc(c.name)}<br><span class="pin-down">Down: ${DOWN_WHY[DOWN.get(c.id)] || 'its picture looks wrong'} (checked ${downAt()})</span>` : esc(c.name),
+        {direction: 'top', offset: [0, -6]})
       .on('click', () => openViewer(c.id))
       .addTo(markers);
     if (light) pins.set(c.id, pin);
