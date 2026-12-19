@@ -990,7 +990,7 @@ function toggleFav(id) {
 }
 
 // ---- map (Leaflet loads only when the map is first opened) ----
-let map = null, markers = null, meDot = null, routeLine = null, routeRenderer = null, leafletLoading = null;
+let map = null, mapSizer = null, markers = null, meDot = null, routeLine = null, routeRenderer = null, leafletLoading = null;
 function loadLeaflet() {
   if (window.L) return Promise.resolve();
   return leafletLoading ||= new Promise((resolve, reject) => {
@@ -1018,6 +1018,10 @@ async function showMap() {
     cones = L.layerGroup().addTo(map);
     map.on('moveend', drawCones);
     map.on('moveend', lightTick); // pins that came into view get read
+    // Re-measure whenever the map's box changes (a panel, the filter line or a message above it opens or
+    // closes), keeping the same place in the middle; Leaflet only measures by itself when the window resizes.
+    mapSizer = new ResizeObserver(() => map.invalidateSize());
+    mapSizer.observe($('#map'));
   }
   map.invalidateSize();
   drawMarkers();

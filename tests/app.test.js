@@ -1,9 +1,43 @@
 // Desktop browser checks: grid, search, filters, viewer, Saved, map, links.
 const { BASE, launch, check, run, trackErrors, openSearch, shot } = require('./lib');
 
+const TIMES_SQ = { latitude: 40.7580, longitude: -73.9855 };
+const PHILLY = { latitude: 39.9526, longitude: -75.1652 }; // far enough from every camera to keep the status line up
+
+// Where the blue "you" dot (#2e8bff) sits on the map, in px from the middle of the map's box; null if it isn't drawn.
+async function dotFromMiddle(page) {
+  const png = await page.locator('#map').screenshot();
+  return page.evaluate(async b64 => {
+    const img = new Image();
+    img.src = 'data:image/png;base64,' + b64;
+    await img.decode();
+    const cv = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height });
+    const x = cv.getContext('2d');
+    x.drawImage(img, 0, 0);
+    const d = x.getImageData(0, 0, cv.width, cv.height).data;
+    let n = 0, sx = 0, sy = 0;
+    for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i] - 0x2e) < 12 && Math.abs(d[i + 1] - 0x8b) < 12 && Math.abs(d[i + 2] - 0xff) < 12) { n++; sx += (i / 4) % cv.width; sy += Math.floor(i / 4 / cv.width); }
+    return n ? { dx: sx / n - cv.width / 2, dy: sy / n - cv.height / 2 } : null;
+  }, png.toString('base64'));
+}
+// The dot's place once the map has stopped moving (a fly-to can take a few seconds).
+async function settledDot(page) {
+  let last = null;
+  for (let i = 0; i < 40; i++) {
+    await page.waitForTimeout(400);
+    const now = await dotFromMiddle(page);
+    if (now && last && Math.hypot(now.dx - last.dx, now.dy - last.dy) < 0.5) return now;
+    last = now;
+  }
+  return last;
+}
+const where = p => p ? `${p.dx.toFixed(1)}, ${p.dy.toFixed(1)} px from the middle` : 'no dot drawn';
+const centered = p => p && Math.hypot(p.dx, p.dy) < 4;
+
 run(async () => {
   const browser = await launch();
-  const page = await (await browser.newContext({ viewport: { width: 1280, height: 860 } })).newPage();
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, geolocation: TIMES_SQ, permissions: ['geolocation'] });
+  const page = await ctx.newPage();
   const errors = [];
   trackErrors(page, errors);
   let imgReqs = 0;
@@ -158,7 +192,33 @@ run(async () => {
   check(mapH > 600, `map fills the screen (${Math.round(mapH)}px tall)`);
   check((await page.textContent('#viewBtn')).trim() === 'Grid', 'view button offers the way back');
   await shot(page, 'desktop-map');
+
+  // The map re-measures itself when the bar above it changes height, so Nearest first lands you
+  // in the middle of what's on screen, with the Search panel (and the status line) pushing the map down.
+  await openSearch(page);
+  await page.click('#near');
+  let dot = await settledDot(page);
+  check(centered(dot), `Nearest first puts you in the middle of the map under the open Search panel (${where(dot)})`);
+  await page.click('#searchBtn');
+  dot = await settledDot(page);
+  check(centered(dot), `closing Search keeps you in the middle (${where(dot)})`);
+  await openSearch(page);
+  await page.click('#near'); // back to the usual order
+  await page.click('#searchBtn');
   await page.click('#viewBtn');
+  // From far away the status line stays up under the panel, pushing the map down further.
+  // (A new context: the page asks for a location up to a minute old, so moving this one wouldn't be seen.)
+  const far = await (await browser.newContext({ viewport: { width: 1280, height: 860 }, geolocation: PHILLY, permissions: ['geolocation'] })).newPage();
+  trackErrors(far, errors);
+  await far.goto(BASE);
+  await far.click('#viewBtn');
+  await far.waitForFunction(() => window.L && document.querySelector('#map .leaflet-tile-loaded'), null, { timeout: 30000 });
+  await openSearch(far);
+  await far.click('#near');
+  await far.waitForFunction(() => /miles from the nearest camera/.test(document.querySelector('#msg').textContent));
+  dot = await settledDot(far);
+  check(centered(dot), `…and with the status line showing too (${where(dot)})`);
+  await far.close();
 
   // deep link
   const id = await page.evaluate(() => window.NYC_CAMERAS.cameras[5].id);
