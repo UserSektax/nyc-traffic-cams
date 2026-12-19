@@ -1,4 +1,4 @@
-# NYC traffic cams
+# 5HECK MAPS: NYC traffic cams
 
 Watch New York City's ~980 public NYC DOT traffic cameras live, in your browser. Parchment-and-charcoal theme: framed camera tiles, square map pins, and a scan line when a camera opens (off when your device asks for reduced motion).
 
@@ -8,7 +8,7 @@ Watch New York City's ~980 public NYC DOT traffic cameras live, in your browser.
 
 1. Open https://usersektax.github.io/nyc-traffic-cams/ in Safari.
 2. Tap **Share** (the square with the arrow), then **Add to Home Screen**, then **Add**.
-3. Open **NYC Cams** from your home screen. It runs full screen, like an app.
+3. Open **5HECK MAPS** from your home screen. It runs full screen, like an app.
 
 In the big viewer, swipe the picture left or right to change cameras. Turn the phone sideways and the picture fills the screen, with the name along the bottom and a ✕ to close. **Near me** asks for your location the first time you tap it.
 
