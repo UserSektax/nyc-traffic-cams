@@ -93,6 +93,7 @@ a.tool{color:var(--ink);text-decoration:none}
 .tile.down .tag{background:var(--ink);color:var(--bg)}
 .tile.down .shot img{opacity:.5;filter:grayscale(1)}
 #vdown{margin:0;color:var(--red);font-size:14px}
+#vstreet{order:-1;flex-basis:100%;margin:0;color:var(--ink);font-size:14px} /* which street the camera looks along, on its own line */
 .pin-down{color:var(--red);font-size:12px}
 .meta{display:flex;align-items:center;gap:8px;padding:0 0 0 1px}
 .name{flex:1;font-size:15px;line-height:1.3;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -432,6 +433,7 @@ dialog.stream #vyt{display:inline}
     <button type="button" id="vnext2" class="icon" aria-label="Next">›</button>
     <span id="vstatus"></span>
     <p id="vdown" hidden></p>
+    <p id="vstreet" hidden></p>
     <p id="vlight" hidden><span class="sig" data-light="unknown" role="img" aria-label="Light: can’t tell"><i></i><i></i><i></i></span><b id="vlcolor">Can’t tell</b> · <span id="vldir"></span><small>Read from the camera picture, about 2 s behind</small></p>
     <div class="vacts">
       <button type="button" id="vtour" class="tool" aria-pressed="false">▶ Tour</button>
@@ -454,6 +456,7 @@ dialog.stream #vyt{display:inline}
 <script src="subway.js"></script>
 <script src="alerts.js"></script>
 <script src="oneway.js"></script>
+<script src="streets.js"></script>
 <script>
 {
 const BOROUGHS = {Manhattan: 'M', Brooklyn: 'BK', Queens: 'Q', Bronx: 'BX', 'Staten Island': 'SI'}; // badge letters
@@ -1004,6 +1007,7 @@ function openViewer(id, around = state.open ? state.around : null) {
   clearInterval(vtimer);
   showViewerLight(c);
   $('#vdown').hidden = !isDown(c);
+  streets.viewerLine(c, FACING[c.id]);
   if (isDown(c)) $('#vdown').textContent = `Looks broken: ${DOWN_WHY[DOWN.get(c.id)] || 'its picture looks wrong'} (checked ${downAt()}).`;
   const stream = isStream(c);
   dlg.classList.toggle('stream', stream);
@@ -1191,6 +1195,7 @@ async function showMap() {
     mapSizer.observe($('#map'));
     setupOverlays();
     alerts.attach(map);
+    streets.attach(map);
   }
   map.invalidateSize();
   drawMarkers();
@@ -1492,6 +1497,7 @@ function setView(view) {
 
 const subway = window.NYC_SUBWAY({$, esc, words, state, miles, frame, openViewer, squareMarker, onLayer: () => { $('#mapnote').hidden = true; drawMarkers(); }});
 const oneway = window.NYC_ONEWAY({state});
+const streets = window.NYC_STREETS({$, esc, state});
 const alerts = window.NYC_ALERTS({$, esc, state: Object.assign(state, {say}), save, openViewer, planRoute, subway});
 
 // ---- controls ----
