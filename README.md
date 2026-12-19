@@ -86,7 +86,7 @@ Then open http://localhost:8000. The server fetches the current camera list from
 ## Where the data comes from
 
 - Camera list and images: NYC DOT's public traffic camera service, `https://webcams.nyctmc.org/api/cameras` and `…/api/cameras/<id>/image`. These are the same feeds NYC DOT publishes at webcams.nyctmc.org.
-- Camera directions: NYC DOT doesn't publish them, so they come from the "Facing …" captions on the pictures, the direction codes in camera names (NB, EB…), one-way streets from [OpenStreetMap](https://www.openstreetmap.org/copyright) (© OpenStreetMap contributors), and a look at every picture.
+- Camera directions: NYC DOT doesn't publish them, so they come from the "Facing …" captions on the pictures, the direction codes in camera names (NB, EB…), one-way streets from [OpenStreetMap](https://www.openstreetmap.org/copyright) (© OpenStreetMap contributors), and a look at every picture. Where a camera looks along a street, its cone is turned to that street's exact angle from NYC's Street Centerline.
 - Radar: NOAA/NWS's national radar mosaic (`opengeo.ncep.noaa.gov`, layer `conus_bref_qcd`), only while Radar is on.
 - Road speeds: NYC DOT's "Traffic Speeds" feed on NYC Open Data (`data.cityofnewyork.us`, dataset `i4gi-tjb9`), only while Speeds is on.
 - Routes: the free OSRM demo server (`router.project-osrm.org`), only when you tap Route.

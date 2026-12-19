@@ -36,7 +36,8 @@ function load() {
     if (done.some(([S, W, N, E]) => s >= S && w >= W && n <= N && e <= E)) return draw();
     const me = ++ask;
     const q = new URLSearchParams({$select: 'physicalid,trafdir,the_geom', $limit: '8000',
-      $where: `trafdir in ('FT','TF') AND within_box(the_geom, ${n}, ${w}, ${s}, ${e})`});
+      // intersects, not within_box: within_box only finds segments lying wholly inside the box, which loses the long ones
+      $where: `trafdir in ('FT','TF') AND intersects(the_geom, 'POLYGON((${w} ${s}, ${e} ${s}, ${e} ${n}, ${w} ${n}, ${w} ${s}))')`});
     try {
       const r = await fetch(`${API}?${q}`);
       if (!r.ok) throw new Error(`HTTP ${r.status}`);

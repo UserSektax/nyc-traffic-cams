@@ -32,7 +32,7 @@ run(async () => {
   await page.waitForFunction(() => document.querySelector('path.oneway'), null, { timeout: 8000 }).catch(() => {});
   // the stub answers wherever the map is, so look at what was asked and what was drawn
   check(asked.length >= 1, 'at street level it asks for the one-way streets in view');
-  check(asked.every(u => /trafdir in \('FT','TF'\)/.test(u) && /within_box\(the_geom/.test(u)), 'only one-way segments, inside the map');
+  check(asked.every(u => /trafdir in \('FT','TF'\)/.test(u) && /intersects\(the_geom, 'POLYGON\(\(/.test(u)), 'only one-way segments, inside the map');
   await shot(page, 'oneway');
   await ctx.close();
 
