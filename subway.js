@@ -294,6 +294,25 @@ function drawLines() {
     });
   }
   for (const [color, segs] of by) L.polyline(segs, {renderer: lineSvg, color, weight: wide, opacity: .9, interactive: false, className: 'subline'}).addTo(lineLayer);
+  // lines with a service alert get a see-through red band under them (from the Alerts layer)
+  if (trouble.size) {
+    const bad = [];
+    for (const [k, lines] of track) if ([...lines].some(l => trouble.has(l) && shown(l))) bad.push(k.split('>').map(id => [byId.get(id).lat, byId.get(id).lng]));
+    if (bad.length) L.polyline(bad, {renderer: lineSvg, color: '#d93025', weight: wide * 4 + 4, opacity: .3, interactive: false, className: 'subtrouble'}).addTo(lineLayer).bringToBack();
+  }
+}
+let trouble = new Set();
+function setTrouble(lines) {
+  const next = new Set(lines);
+  if ([...next].join() === [...trouble].join()) return;
+  trouble = next;
+  if (map && S.layer) drawLines();
+}
+// every line at the saved stations (whole complex), once the station list has loaded
+function myLines() {
+  const out = new Set();
+  for (const b of S.boards) for (const l of byId.get(b.id)?.all || times.get(b.id)?.lines || []) out.add(l);
+  return [...out];
 }
 function drawStops() {
   stopLayer.clearLayers();
@@ -383,5 +402,5 @@ $('#lineChips').addEventListener('click', e => {
   if (state.view === 'map') drawLayer();
   $('#lineChips').scrollLeft = x;
 });
-return {show, attach, drawLayer, crowded: () => S.layer && !!map && map.getZoom() < 14, find: text => { q = text; paintList(); }};
+return {show, attach, drawLayer, setTrouble, myLines, loadStations, COL, alerts: () => api('/alerts'), crowded: () => S.layer && !!map && map.getZoom() < 14, find: text => { q = text; paintList(); }};
 };

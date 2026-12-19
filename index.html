@@ -281,7 +281,37 @@ dialog.stream #vyt{display:inline}
   dialog.stream .vfoot,dialog.stream #vreplay{display:none}
   dialog.stream #vstage{flex:1;min-height:0;width:100%;max-height:none;aspect-ratio:auto}
 }
-@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}#vstage.scan::after{animation:none}}
+/* alerts: red see-through bubbles; new ones pulse for 15 minutes; your commute's are outlined heavier */
+#map .aoe{transition:fill-opacity .2s}
+#map .aoe.fresh{animation:aoe 1.6s ease-in-out infinite}
+@keyframes aoe{50%{stroke-opacity:.35;fill-opacity:.38}}
+#map .aoedot{cursor:pointer}
+#map .aoehalo.fresh{animation:aoe 1.6s ease-in-out infinite}
+@media (max-width:600px){
+  #map .leaflet-bottom.leaflet-left{bottom:34px}
+  #map #dzbar,#map #dzreplay{font-size:13px;padding:4px 6px}
+  #map #dzbar .ln{min-width:16px;height:16px;font-size:11px}
+}
+#map .dzbottom{display:flex;flex-direction:column;gap:4px;max-width:min(560px,calc(100vw - 24px))}
+#map #dzbar,#map #dzreplay{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 8px;background:var(--field);border:1px solid var(--ink);color:var(--ink);font-size:14px}
+#map #dzbar[hidden],#map #dzreplay[hidden]{display:none}
+#map #dzbar.hit{border-color:#b3261e;box-shadow:inset 4px 0 0 #b3261e}
+#map #dztext{flex:1 1 200px}
+#map #dzbar .ln{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-right:2px;font-weight:700;font-size:12px}
+#map #dzbar .tool,#map #dzreplay .tool{min-height:32px;padding:0 10px;font-size:13px}
+#map #dzscrub{flex:1 1 160px;accent-color:#b3261e}
+#map #dzwhen{min-width:96px;font-variant-numeric:tabular-nums}
+#map #dznote{max-width:230px;margin:0;padding:4px 8px;text-align:left;background:var(--field);border:1px solid var(--line);color:var(--ink);font-size:12px;line-height:1.35}
+#map #dzcount:not(:empty){display:inline-block;min-width:18px;margin-left:4px;padding:0 4px;background:#b3261e;color:#fff;font-size:12px;font-weight:700}
+.dzpop h3{margin:2px 0;font-size:15px}
+.dzpop p{margin:4px 0}
+.dzpop .dzkind{color:#b3261e;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.dzpop .dzwhen{color:var(--mute);font-size:12px}
+.dzpop .dzcams{display:flex;flex-wrap:wrap;gap:4px}
+.dzpop .dzcams b{flex-basis:100%;font-size:12px}
+.dzpop .dzcams .tool{min-height:30px;padding:0 8px;font-size:12px;text-align:left}
+.dzpop a{color:var(--ink)}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}#vstage.scan::after{animation:none}#map :is(.aoe,.aoehalo).fresh{animation:none}}
 </style>
 </head>
 <body data-size="m">
@@ -360,6 +390,7 @@ dialog.stream #vyt{display:inline}
 <footer>
   <p>Live images from the public NYC DOT traffic camera network (webcams.nyctmc.org). Snapshots update about every 2 seconds; only cameras on screen are refreshed. Live video streams by EarthCam on YouTube.</p>
   <p>Subway times, alerts and train positions from the MTA’s live feeds. Trains on the map are placed between stops from their timing.</p>
+  <p>Map alerts from Notify NYC, NYC permitted events, the National Weather Service and NYC Open Data (311 reports, street work). For looking only: follow official guidance in an emergency.</p>
   <p id="source"></p>
   <p>In the viewer, swipe the picture or press ← → to switch cameras. Esc closes.</p>
 </footer>
@@ -409,6 +440,7 @@ dialog.stream #vyt{display:inline}
 <script src="down.js"></script>
 <script src="crossings.js"></script>
 <script src="subway.js"></script>
+<script src="alerts.js"></script>
 <script>
 {
 const BOROUGHS = {Manhattan: 'M', Brooklyn: 'BK', Queens: 'Q', Bronx: 'BX', 'Staten Island': 'SI'}; // badge letters
@@ -453,7 +485,7 @@ const state = {
   rate: saved.rate === 2 ? 1 : Number.isFinite(saved.rate) ? saved.rate : 10, // Live used to be every 2 s
   size: saved.size || 'm',
   view: ['map', 'subway'].includes(saved.view) ? saved.view : 'grid',
-  layers: {radar: !!saved.layers?.radar, speeds: !!saved.layers?.speeds}, // map overlays that are switched on
+  layers: {radar: !!saved.layers?.radar, speeds: !!saved.layers?.speeds, alerts: saved.layers?.alerts !== false, n311: !!saved.layers?.n311, work: !!saved.layers?.work}, // map overlays that are switched on (Alerts starts on)
   around: null, // the cameras beside a station, while one opened from its board is in the viewer
   fav: new Set(Array.isArray(saved.fav) ? saved.fav : []),
   routes: (Array.isArray(saved.routes) ? saved.routes : []) // saved routes: {name, from: {lat, lng}, to: camera id}
@@ -1144,6 +1176,7 @@ async function showMap() {
     mapSizer = new ResizeObserver(() => map.invalidateSize());
     mapSizer.observe($('#map'));
     setupOverlays();
+    alerts.attach(map);
   }
   map.invalidateSize();
   drawMarkers();
@@ -1420,6 +1453,7 @@ function setView(view) {
 }
 
 const subway = window.NYC_SUBWAY({$, esc, words, state, miles, frame, openViewer, squareMarker, onLayer: () => { $('#mapnote').hidden = true; drawMarkers(); }});
+const alerts = window.NYC_ALERTS({$, esc, state: Object.assign(state, {say}), save, openViewer, planRoute, subway});
 
 // ---- controls ----
 $('#chips').addEventListener('click', e => {
@@ -1502,6 +1536,7 @@ $('#routeSave').addEventListener('click', () => {
   if (!name) return;
   state.routes.push({name, from: {lat: r.from.lat, lng: r.from.lng}, to: r.to.id});
   save();
+  alerts.routesChanged();
   say(`Saved “${name}”.`);
 });
 $('#savedRoutes').addEventListener('click', e => {
@@ -1517,6 +1552,7 @@ $('#savedRoutes').addEventListener('click', e => {
     if (!state.routes[i] || !confirm(`Delete “${state.routes[i].name}”?`)) return;
     state.routes.splice(i, 1);
     save();
+    alerts.routesChanged();
     renderSavedRoutes();
   }
 });
