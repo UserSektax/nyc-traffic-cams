@@ -12,6 +12,15 @@ const LINES = [...'1234567ACEBDFMGJZLNQRWS', 'SIR'];
 const KEY = 'nyc-subway';
 const BOARD_MS = 20000, TRAIN_MS = 15000, EDGE_MS = 300000, TICK_MS = 5000;
 const NEAR_MILES = 0.5, NEAR_CAMS = 3;
+// From street level stops and trains wear tappable name labels, and on a touch screen a stop answers a tap a little
+// outside its square (the trains' larger tap area is in the CSS).
+const LABEL_ZOOM = 17, TAP_SLACK = matchMedia('(pointer: coarse)').matches ? 10 : 3;
+function tapLabel(marker, html, cls, onTap, side = 'right') {
+  marker.bindTooltip(html, {permanent: true, direction: side, offset: [side === 'left' ? -10 : 10, 0], interactive: true, className: cls});
+  const el = marker.getTooltip().getElement?.();
+  const hook = e => L.DomEvent.on(e, 'click', ev => { L.DomEvent.stop(ev); onTap(); });
+  if (el) hook(el); else marker.once('tooltipopen', t => hook(t.tooltip.getElement()));
+}
 
 const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
 const S = {
@@ -212,7 +221,7 @@ function attach(m) {
     return switchBtn;
   };
   control.addTo(map);
-  map.on('zoomend', () => { if (S.layer) { drawLines(); drawStops(); far(); } });
+  map.on('zoomend', () => { if (S.layer) { drawLines(); drawStops(); drawTrains(); far(); } });
   map.on('popupclose', () => { if (openTrain) { openTrain = false; drawTrains(); } });
 }
 const far = () => map.getContainer().classList.toggle('far', map.getZoom() < 13);
@@ -321,8 +330,11 @@ function drawStops() {
   for (const s of stations) {
     if (!s.lines.some(shown)) continue;
     const mine = isSaved(s.id);
-    squareMarker([s.lat, s.lng], {renderer: stopSvg, radius: mine ? radius + 2 : radius, weight: z < 12 ? 1 : 2, color: INK, fillColor: mine ? '#8a2e1f' : '#e4dfca', fillOpacity: 1, className: 'substop'})
+    if (z >= 14) squareMarker([s.lat, s.lng], {renderer: stopSvg, radius: radius + TAP_SLACK, stroke: false, fillOpacity: 0, className: 'subhit'}) // a bigger, invisible square to tap
       .on('click', () => openStop(s)).addTo(stopLayer);
+    const m = squareMarker([s.lat, s.lng], {renderer: stopSvg, radius: mine ? radius + 2 : radius, weight: z < 12 ? 1 : 2, color: INK, fillColor: mine ? '#8a2e1f' : '#e4dfca', fillOpacity: 1, className: 'substop'})
+      .on('click', () => openStop(s)).addTo(stopLayer);
+    if (z >= LABEL_ZOOM) tapLabel(m, esc(plain(s.name)), 'stoplabel', () => openStop(s));
   }
 }
 async function openStop(s) {
@@ -352,6 +364,45 @@ function trainText(t) {
   const where = t.s === 'a' ? `At ${plain(a?.name || 'a station')}` : `Next stop ${plain(b?.name || '')}, ${m < 1 ? 'arriving now' : `${m} min`}`;
   return `<div class="subpop"><div class="bhead">${badge(t.r)}<h2>to ${esc(plain(t.to || 'its last stop'))}</h2></div><p>${esc(where)}</p></div>`;
 }
+// Which way a train is headed, in degrees clockwise from north (null when it can't tell). Between two known stops it's
+// the way from one to the next. The feed often names only the stop a train is at or coming to, so then it's the way
+// along the line from that stop toward the next one nearer the train's last stop (or into the last stop itself).
+const nearby = new Map(); // line -> stop id -> neighbouring stop ids on that line
+let nearbyAt = -1;
+function neighbours(line, id) {
+  if (nearbyAt !== edgesAt) { nearby.clear(); nearbyAt = edgesAt; }
+  if (!nearby.has(line)) {
+    const m = new Map();
+    for (const e of edges[line] || []) {
+      const [a, b] = e.split('>');
+      if (a === b) continue;
+      for (const [x, y] of [[a, b], [b, a]]) { if (!m.has(x)) m.set(x, new Set()); m.get(x).add(y); }
+    }
+    nearby.set(line, m);
+  }
+  return [...(nearby.get(line).get(id) || [])].map(n => byId.get(n)).filter(Boolean);
+}
+const terminals = new Map();
+function terminal(t) {
+  const k = `${t.r}|${t.to}`;
+  if (!terminals.has(k)) terminals.set(k, stations?.find(s => plain(s.name) === t.to && (s.lines.includes(t.r) || s.all.includes(t.r))) || null);
+  return terminals.get(k);
+}
+const bearing = (from, to) => {
+  const x = (to.lng - from.lng) * Math.cos(from.lat * Math.PI / 180), y = to.lat - from.lat;
+  return x || y ? Math.round(Math.atan2(x, y) * 180 / Math.PI + 360) % 360 : null;
+};
+function heading(t) {
+  const a = byId.get(t.a), b = byId.get(t.b);
+  if (t.s !== 'a' && a && b && a !== b) return bearing(a, b);
+  const at = t.s === 'a' ? a : b, end = terminal(t);
+  if (!at || !end) return null;
+  const near = neighbours(t.r, at.id).map(n => [n, miles(n, end)]).sort((x, y) => x[1] - y[1]);
+  if (!near.length) return null;
+  const here = miles(at, end);
+  if (near[0][1] < here) return bearing(at, near[0][0]);               // on toward the next stop
+  return here < near.at(-1)[1] ? bearing(near.at(-1)[0], at) : null;   // into the last stop, from the one before
+}
 function drawTrains() {
   trainLayer.clearLayers();
   marks = [];
@@ -359,8 +410,10 @@ function drawTrains() {
   for (const t of trains) {
     const at = shown(t.r) && place(t);
     if (!at) continue;
-    const m = L.marker(at, {pane: 'subtrains', keyboard: false, icon: L.divIcon({className: 'train', html: badge(t.r), iconSize: [20, 20]})})
+    const deg = heading(t), arrow = deg === null ? '' : `<i class="hd" style="transform:rotate(${deg}deg)"></i>`;
+    const m = L.marker(at, {pane: 'subtrains', keyboard: false, icon: L.divIcon({className: 'train', html: arrow + badge(t.r), iconSize: [20, 20]})})
       .bindPopup(() => trainText(t), {minWidth: 160}).on('popupopen', () => { openTrain = true; }).addTo(trainLayer);
+    if (map.getZoom() >= LABEL_ZOOM) tapLabel(m, `to ${esc(plain(t.to || 'its last stop'))}`, 'trainlabel', () => m.openPopup(), 'left'); // trains to the left, so one at a station doesn't cover its name
     marks.push([m, t]);
   }
 }

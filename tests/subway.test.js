@@ -79,6 +79,10 @@ run(async () => {
     await page.click('#sublayer');
     await page.waitForSelector('.train', { state: 'attached' });
     check(await page.locator('.substop').count() === stops.length && await page.locator('.train').count() === 6 && await page.locator('.subline').count() === 3, `${label}: the switch adds every stop, the lines and the trains`);
+    const turns = await page.$$eval('.train', ts => ts.map(t => [t.textContent, t.querySelector('.hd')?.style.transform || '']));
+    check(turns.filter(([, r]) => r).length === 5, `${label}: trains between two known stops point the way they're headed (${JSON.stringify(turns)})`);
+    check(turns.some(([l, r]) => l === 'L' && r === 'rotate(126deg)'), `${label}: the L from 1 Av to Bedford Av points east-southeast`);
+    check(turns.some(([l, r]) => l === '4' && parseInt(r.slice(7)) <= 45), `${label}: the 4 from Union Sq to Grand Central points up the island`);
     await shot(page, `map-far-${label}`);
     for (let i = 0; i < 3; i++) { await page.click('#map .leaflet-control-zoom-in'); await page.waitForTimeout(400); }
     await shot(page, `map-${label}`);

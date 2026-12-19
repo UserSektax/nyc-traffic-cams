@@ -93,6 +93,7 @@ a.tool{color:var(--ink);text-decoration:none}
 .tile.down .tag{background:var(--ink);color:var(--bg)}
 .tile.down .shot img{opacity:.5;filter:grayscale(1)}
 #vdown{margin:0;color:var(--red);font-size:14px}
+#vstreet{order:-1;flex-basis:100%;margin:0;color:var(--ink);font-size:14px} /* which street the camera looks along, on its own line */
 .pin-down{color:var(--red);font-size:12px}
 .meta{display:flex;align-items:center;gap:8px;padding:0 0 0 1px}
 .name{flex:1;font-size:15px;line-height:1.3;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -165,7 +166,14 @@ body.subway-mode :is(#chips,#njlink,#filterline,#lightnote,#savedRoutes,#sharedb
 #map .train{border:0;background:none}
 #map .train .ln{width:20px;height:20px;min-width:0;padding:0;border:1px solid var(--field);outline:1px solid var(--ink);font-size:12px;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif}
 #map.far .train .ln{width:8px;height:8px;margin:6px;border:0;font-size:0}
+#map .train .hd{position:absolute;left:10px;top:10px;width:0;height:0;pointer-events:none} /* turned to the way the train is headed */
+#map .train .hd::before{content:"";position:absolute;left:-4px;top:-19px;border:4px solid transparent;border-top:0;border-bottom:5px solid var(--ink);opacity:.7}
+#map.far .train .hd::before{left:-3px;top:-10px;border-width:0 3px 4px}
 #map .substop{cursor:pointer}
+#map .subhit{cursor:pointer}
+#map .stoplabel,#map .trainlabel{padding:2px 5px;font-size:12px;cursor:pointer;opacity:.95}
+#map .trainlabel{color:var(--mute)}
+@media (pointer:coarse){#map .train::after{content:"";position:absolute;inset:-8px}} /* a bigger area to tap a train on phones */
 #map #sublayer{box-shadow:none;width:112px}
 #map .leaflet-top.leaflet-right .layers{margin-top:4px} /* Radar and Speeds sit right under the Subway switch, as one stack */
 #map .leaflet-popup-content-wrapper{border:1px solid var(--ink);border-radius:0;background:var(--field);color:var(--ink);box-shadow:none}
@@ -189,6 +197,7 @@ body.map-mode footer{display:none}
 #map .leaflet-tile-pane{filter:sepia(.5) saturate(.7) brightness(.9)}
 #map .leaflet-tooltip{font:13px/1.3 "Helvetica Neue",Helvetica,Arial,sans-serif;background:var(--field);color:var(--ink);border:1px solid var(--ink);border-radius:0;box-shadow:none}
 #map .leaflet-tooltip-top::before{border-top-color:var(--ink)}
+#map .pinlabel{padding:3px 6px;font-size:12px;cursor:pointer;opacity:.95} /* camera names at street level: tap one to watch it */
 #map .leaflet-bar{border:1px solid var(--ink);border-radius:0;box-shadow:none}
 #map .leaflet-bar a{background:var(--field);color:var(--ink);border-bottom-color:var(--line);border-radius:0}
 #map .leaflet-control-attribution{background:rgb(228 223 202/.85);color:var(--mute)}
@@ -429,6 +438,7 @@ dialog.stream #vyt{display:inline}
     <button type="button" id="vnext2" class="icon" aria-label="Next">›</button>
     <span id="vstatus"></span>
     <p id="vdown" hidden></p>
+    <p id="vstreet" hidden></p>
     <p id="vlight" hidden><span class="sig" data-light="unknown" role="img" aria-label="Light: can’t tell"><i></i><i></i><i></i></span><b id="vlcolor">Can’t tell</b> · <span id="vldir"></span><small>Read from the camera picture, about 2 s behind</small></p>
     <div class="vacts">
       <button type="button" id="vtour" class="tool" aria-pressed="false">▶ Tour</button>
@@ -450,6 +460,8 @@ dialog.stream #vyt{display:inline}
 <script src="crossings.js"></script>
 <script src="subway.js"></script>
 <script src="alerts.js"></script>
+<script src="oneway.js"></script>
+<script src="streets.js"></script>
 <script>
 {
 const BOROUGHS = {Manhattan: 'M', Brooklyn: 'BK', Queens: 'Q', Bronx: 'BX', 'Staten Island': 'SI'}; // badge letters
@@ -495,7 +507,7 @@ const state = {
   size: saved.size || 'm',
   view: ['map', 'subway'].includes(saved.view) ? saved.view : 'grid',
   layers: {radar: !!saved.layers?.radar, speeds: !!saved.layers?.speeds, alerts: saved.layers?.alerts !== false, n311: !!saved.layers?.n311, work: !!saved.layers?.work,
-    hideDown: !!saved.layers?.hideDown}, // map overlays that are switched on (Alerts starts on); hideDown: broken cameras left off the map
+    hideDown: !!saved.layers?.hideDown, oneway: saved.layers?.oneway !== false}, // map overlays that are switched on (Alerts and One-way start on); hideDown: broken cameras left off the map
   around: null, // the cameras beside a station, while one opened from its board is in the viewer
   fav: new Set(Array.isArray(saved.fav) ? saved.fav : []),
   routes: (Array.isArray(saved.routes) ? saved.routes : []) // saved routes: {name, from: {lat, lng}, to: camera id}
@@ -1000,6 +1012,7 @@ function openViewer(id, around = state.open ? state.around : null) {
   clearInterval(vtimer);
   showViewerLight(c);
   $('#vdown').hidden = !isDown(c);
+  streets.viewerLine(c, FACING[c.id]);
   if (isDown(c)) $('#vdown').textContent = `Looks broken: ${DOWN_WHY[DOWN.get(c.id)] || 'its picture looks wrong'} (checked ${downAt()}).`;
   const stream = isStream(c);
   dlg.classList.toggle('stream', stream);
@@ -1168,7 +1181,7 @@ async function showMap() {
   if (state.view !== 'map') return;
   if (!map) {
     $('#map').textContent = '';
-    map = L.map('map', {preferCanvas: true}).setView([40.7128, -73.94], 11);
+    map = L.map('map', {preferCanvas: true, renderer: L.canvas({tolerance: TAP_SLACK})}).setView([40.7128, -73.94], 11);
     const esri = name => `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${name}/MapServer/tile/{z}/{y}/{x}`;
     const tiles = {maxZoom: 18, maxNativeZoom: 16};
     L.tileLayer(esri('World_Light_Gray_Base'), {...tiles, attribution: 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors'}).addTo(map);
@@ -1178,6 +1191,7 @@ async function showMap() {
     coneRenderer = L.svg({pane: 'cones'});
     cones = L.layerGroup().addTo(map);
     map.on('moveend', drawCones);
+    map.on('moveend', labelPins);
     subway.attach(map);
     map.on('zoomend', () => { if (subway.crowded() !== smallPins) drawMarkers(); });
     map.on('moveend', lightTick); // pins that came into view get read
@@ -1187,6 +1201,7 @@ async function showMap() {
     mapSizer.observe($('#map'));
     setupOverlays();
     alerts.attach(map);
+    streets.attach(map);
   }
   map.invalidateSize();
   drawMarkers();
@@ -1221,6 +1236,7 @@ function setupOverlays() {
     const d = L.DomUtil.create('div', 'layers');
     d.innerHTML = '<button type="button" id="lyRadar" class="tool" aria-pressed="false">Radar</button>'
       + '<button type="button" id="lySpeeds" class="tool" aria-pressed="false">Speeds</button>'
+      + '<button type="button" id="lyOneway" class="tool" aria-pressed="false" title="Arrows on one-way streets, at street level">One-way</button>'
       + (DOWN.size ? '<button type="button" id="lyDown" class="tool" aria-pressed="false" title="Leave cameras that look broken off the map">Hide down</button>' : '')
       + '<p id="lyNote" role="status" hidden></p>';
     L.DomEvent.disableClickPropagation(d);
@@ -1232,6 +1248,12 @@ function setupOverlays() {
     save();
     applyOverlays();
   });
+  $('#lyOneway').addEventListener('click', () => {
+    state.layers.oneway = !state.layers.oneway;
+    save();
+    applyOverlays();
+  });
+  oneway.attach(map);
   $('#lyDown')?.addEventListener('click', () => {
     state.layers.hideDown = !state.layers.hideDown;
     save();
@@ -1245,6 +1267,8 @@ function applyOverlays() {
   const {radar: r, speeds: s} = state.layers;
   $('#lyRadar').setAttribute('aria-pressed', r);
   $('#lySpeeds').setAttribute('aria-pressed', s);
+  $('#lyOneway').setAttribute('aria-pressed', state.layers.oneway);
+  oneway.apply();
   if (r && !radar) radar = L.tileLayer.wms(RADAR_WMS, {layers: 'conus_bref_qcd', format: 'image/png', transparent: true, opacity: .55,
     pane: 'radar', attribution: 'Radar &copy; NOAA/NWS'}).addTo(map);
   if (!r && radar) { radar.remove(); radar = null; }
@@ -1328,12 +1352,32 @@ function drawCones() {
 }
 // A broken camera's pin: an outlined square with a dashed edge and no fill, so it reads as "not working" at a glance.
 const DOWN_PIN = {radius: 6, weight: 2, color: '#8a2e1f', dashArray: '3 2', fillColor: '#e4dfca', fillOpacity: .9};
+// Phones: a pin answers a tap up to 12 px outside its edge, and from street level every pin in view wears its name
+// as a label you can tap, so there's no need to hit the little square.
+const TAP_SLACK = matchMedia('(pointer: coarse)').matches ? 12 : 3, LABEL_ZOOM = 17;
+let labels = null, onScreen = [];
+function labelPins() {
+  if (!labels) labels = L.layerGroup().addTo(map);
+  labels.clearLayers();
+  if (map.getZoom() < LABEL_ZOOM) return;
+  const view = map.getBounds().pad(.1);
+  for (const c of onScreen) {
+    if (!view.contains([c.lat, c.lng])) continue;
+    const t = L.tooltip({permanent: true, direction: 'top', offset: [0, -6], interactive: true, className: 'pinlabel'})
+      .setLatLng([c.lat, c.lng]).setContent(esc(c.name)).addTo(labels);
+    const el = t.getElement();
+    el.dataset.cam = c.id;
+    L.DomEvent.on(el, 'click', e => { L.DomEvent.stop(e); openViewer(c.id); });
+  }
+}
 const onMap = () => state.layers.hideDown ? state.list.filter(c => !isDown(c)) : state.list;
 let smallPins = false;
 function drawMarkers() {
   if (!map) return;
   markers.clearLayers();
   pins.clear();
+  onScreen = [...onMap()];
+  labelPins();
   const lit = lightsOn();
   smallPins = subway.crowded(); // zoomed out with the subway on: small camera pins, so the trains stand out
   // Broken cameras are drawn first (under the working ones) as hollow dashed squares, or left off when hidden.
@@ -1478,6 +1522,8 @@ function setView(view) {
 }
 
 const subway = window.NYC_SUBWAY({$, esc, words, state, miles, frame, openViewer, squareMarker, onLayer: () => { $('#mapnote').hidden = true; drawMarkers(); }});
+const oneway = window.NYC_ONEWAY({state});
+const streets = window.NYC_STREETS({$, esc, state});
 const alerts = window.NYC_ALERTS({$, esc, state: Object.assign(state, {say}), save, openViewer, planRoute, subway});
 
 // ---- controls ----
