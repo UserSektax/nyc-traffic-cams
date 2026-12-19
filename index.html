@@ -294,6 +294,7 @@ dialog.stream #vyt{display:inline}
 
 <script src="cameras.js"></script>
 <script src="streams.js"></script>
+<script src="directions.js"></script>
 <script>
 {
 const BOROUGHS = {Manhattan: 'M', Brooklyn: 'BK', Queens: 'Q', Bronx: 'BX', 'Staten Island': 'SI'}; // badge letters
@@ -833,6 +834,10 @@ async function showMap() {
     L.tileLayer(esri('World_Light_Gray_Base'), {...tiles, attribution: 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors'}).addTo(map);
     L.tileLayer(esri('World_Light_Gray_Reference'), tiles).addTo(map); // street names
     markers = L.layerGroup().addTo(map);
+    map.createPane('cones').style.zIndex = 350; // under the camera pins
+    coneRenderer = L.svg({pane: 'cones'});
+    cones = L.layerGroup().addTo(map);
+    map.on('moveend', drawCones);
   }
   map.invalidateSize();
   drawMarkers();
@@ -856,6 +861,28 @@ function squareMarker(latlng, options) {
   }
   return new SquareMarker(latlng, options);
 }
+// ---- view cones: which way each camera faces (directions.js), shown from street-level zoom ----
+const FACING = window.NYC_DIRECTIONS?.facing || {};
+const CONE_ZOOM = 15, CONE_M = 90, CONE_HALF = 30; // about a block long, 60° wide
+let cones = null, coneRenderer = null;
+function cone(c, bearing) {
+  const k = 111320 * Math.cos(c.lat * Math.PI / 180), pts = [[c.lat, c.lng]];
+  for (let a = bearing - CONE_HALF; a <= bearing + CONE_HALF; a += 7.5) {
+    const r = a * Math.PI / 180;
+    pts.push([c.lat + CONE_M * Math.cos(r) / 110540, c.lng + CONE_M * Math.sin(r) / k]);
+  }
+  return L.polygon(pts, {renderer: coneRenderer, className: 'cone', interactive: false, color: '#3b3830', weight: 1, opacity: .5, fillColor: '#3b3830', fillOpacity: .16});
+}
+function drawCones() {
+  if (!cones) return;
+  cones.clearLayers();
+  if (map.getZoom() < CONE_ZOOM) return;
+  const view = map.getBounds().pad(.2);
+  for (const c of state.list) {
+    const b = FACING[c.id];
+    if (b !== undefined && view.contains([c.lat, c.lng])) cone(c, b).addTo(cones).getElement()?.setAttribute('data-cam', c.id);
+  }
+}
 function drawMarkers() {
   if (!map) return;
   markers.clearLayers();
@@ -871,6 +898,7 @@ function drawMarkers() {
     routeLine = L.polyline(state.route.coords, {renderer: routeRenderer ||= L.svg(), className: 'route-line', color: '#8a2e1f', weight: 5, opacity: .9, interactive: false}).addTo(map);
     if (!state.route.fitted) { map.fitBounds(routeLine.getBounds(), {padding: [30, 30]}); state.route.fitted = true; }
   }
+  drawCones();
   if (meDot) meDot.remove();
   const me = state.route?.from || state.here;
   if (me) meDot = L.circleMarker([me.lat, me.lng], {radius: 9, weight: 3, color: '#fff', fillColor: '#2e8bff', fillOpacity: 1}).bindTooltip('You').addTo(map);
