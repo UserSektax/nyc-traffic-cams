@@ -550,7 +550,8 @@ function tick() {
 
 // ---- traffic lights: colours read from the camera pictures (lights.js), through a relay ----
 // NYC DOT's pictures can be shown but not read by a web page (no CORS header), so readings go through
-// the relay named in lights.js, which adds that header. Without a relay the feature is off entirely.
+// the relay named in lights.js, which adds that header. Without a relay the feature is off entirely, and so it
+// is on a page opened from a file: the relay only answers the hosted site and server.py.
 const LIGHT_VIEWER_MS = 2000, LIGHT_TILE_MS = 4000;
 const LIGHTS = new Map();     // camera id -> {dir, box: [x, y, w, h] in 352x240 picture pixels}
 const lightState = new Map(); // camera id -> 'red' | 'yellow' | 'green' | 'unknown'
@@ -560,7 +561,7 @@ const LIGHT_LABEL = {red: 'red', yellow: 'yellow', green: 'green', unknown: 'can
 const LIGHT_WORD = {red: 'Red', yellow: 'Yellow', green: 'Green', unknown: 'Can’t tell'};
 const SIG = {red: '#ec4a2c', yellow: '#f2b630', green: '#3fbf5f'}; // map pin fills; unknown keeps the usual ink
 const pins = new Map();       // camera id -> its map pin, while the map shows it
-const relayBase = () => String(window.NYC_LIGHTS?.relay || '');
+const relayBase = () => location.protocol === 'file:' ? '' : String(window.NYC_LIGHTS?.relay || '');
 const lightsOn = () => !!relayBase() && LIGHTS.size > 0;
 const lightEvery = () => Math.max(state.rate * 1000, LIGHT_TILE_MS);
 let lightTimer = null;

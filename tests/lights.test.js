@@ -1,5 +1,6 @@
 // Traffic light colours read from the camera pictures. The relay is stubbed with real NYC DOT
-// pictures saved in tests/fixtures/lights, so no relay or Cloudflare account is needed.
+// pictures saved in tests/fixtures/lights, so no relay or Cloudflare account is needed. The page is served from
+// this folder at http://localhost:8000/ (no server needed); the address given is only used as a file.
 //   node tests/lights.test.js file://$PWD/index.html
 const fs = require('fs');
 const path = require('path');
@@ -15,6 +16,8 @@ const G = fixtures.find(f => f.color === 'green' && f.id !== R).id;
 const Y = fixtures.find(f => f.color === 'yellow');
 const NOTE = 'Read from the camera picture, about 2 s behind. Gray: can’t tell right now. Always go by the real light.';
 const SIG = { red: 'rgb(236, 74, 44)', yellow: 'rgb(242, 182, 48)', green: 'rgb(63, 191, 95)', off: 'rgb(87, 83, 74)' };
+// The page as a file (the address given, when it is one); the other checks load it from a web address.
+const FILE = BASE.startsWith('file:') ? BASE : '';
 
 const sig = id => `.tile[data-id="${id}"] .sig`;
 // Waits until the element's data-light is `color`; true if it got there in time.
@@ -62,10 +65,10 @@ run(async () => {
     const ctx = await browser.newContext(ctxOpts);
     // Refresh: Live, so tile lights are read every 4 s (the default 10 s Refresh reads them every 10 s)
     if (opts.live) await ctx.addInitScript(() => localStorage.setItem('nyc-cams', JSON.stringify({ rate: 1 })));
-    const { requests } = await lightsSetup(ctx, opts);
+    const { requests, url } = await lightsSetup(ctx, opts);
     const page = await ctx.newPage();
     if (!opts.quiet) trackErrors(page, errors);
-    await page.goto(BASE);
+    await page.goto(url);
     await page.waitForSelector('.tile');
     return { ctx, page, requests };
   }
@@ -84,6 +87,21 @@ run(async () => {
     check(requests.length === 0, 'feature off without a relay: nothing asked of a relay');
     await ctx.close();
   }
+
+  // ---- off when opened from a file: the relay only answers web addresses ----
+  if (FILE) {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const { requests } = await lightsSetup(ctx, {});
+    const page = await ctx.newPage();
+    trackErrors(page, errors);
+    await page.goto(FILE);
+    await page.waitForSelector('.tile');
+    await page.waitForTimeout(5000);
+    await openSearch(page);
+    check(!(await page.$('[data-filter=lights]')) && !(await page.$('#grid .sig')), 'opened from a file: no Lights chip or light squares');
+    check(requests.length === 0, `opened from a file: nothing asked of the relay (${requests.length})`);
+    await ctx.close();
+  } else console.log('--  skipped the opened-from-a-file check (run it with a file:// address)');
 
   // ---- the Lights list ----
   const pictures = { [R]: pic(fixture(R, 'red')), [G]: pic(fixture(G, 'green')) };
@@ -167,9 +185,9 @@ run(async () => {
       Object.defineProperty(Document.prototype, 'hidden', { configurable: true, get: () => true });
       Object.defineProperty(Document.prototype, 'visibilityState', { configurable: true, get: () => 'hidden' });
     });
-    const { requests } = await lightsSetup(ctx, {});
+    const { requests, url } = await lightsSetup(ctx, {});
     const page = await ctx.newPage();
-    await page.goto(BASE);
+    await page.goto(url);
     await page.waitForSelector('.tile');
     await showLights(page);
     await page.waitForTimeout(9000);

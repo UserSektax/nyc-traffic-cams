@@ -25,7 +25,7 @@ In the big viewer, swipe the picture left or right to change cameras. Turn the p
 - **Lights**: about 25 cameras look straight at a traffic light, and the app reads that light's colour from the camera picture. It shows as a small red, yellow or green square on the camera's tile, a line in the viewer ("Red · 1 Ave northbound", naming the traffic that light controls) and a coloured pin on the map. Find them all under **Lights** in Search.
   - It's read from a picture about 2 seconds old, so it can be a moment behind. Gray means it can't tell right now: glare, rain, a yellow that looks orange, or an operator turned the camera. It's for looking, never for driving: always go by the real light. There are no sounds, alerts or countdowns.
   - Readings stop when Refresh is Paused or the app isn't on screen, and the viewer hides the line while you replay.
-  - NYC doesn't publish its signal colours, so the picture is the only source. A web page can't read NYC DOT's pictures directly, so readings go through a tiny free relay (see [`relay/`](relay/README.md)). Without a relay address in `lights.js`, the feature is off and nothing else changes.
+  - NYC doesn't publish its signal colours, so the picture is the only source. A web page can't read NYC DOT's pictures directly, so readings go through a tiny free relay (see [`relay/`](relay/README.md)). Without a relay address in `lights.js`, the feature is off and nothing else changes. Like the streams, lights only work from the hosted site or `server.py`, not from a double-clicked `index.html` (the relay only answers those addresses).
 - **Search** (top bar): find a street ("broadway 42", "york avenue east 60th"), filter by borough, or sort **Nearest first**. A line under the bar says what's narrowing the list, with **Clear**.
 - **Saved**: star cameras to keep them under **Saved**. The app opens there whenever you have some. Saved cameras stay in that browser only: on iPhone, Safari and the home-screen app keep separate lists.
 - **Share**: share a camera (in the viewer), your Saved list (**Share list** at the top of Saved) or a route (on the route bar). On iPhone this opens the share sheet; elsewhere it copies the link. Opening a shared list shows those cameras with **Add to my Saved** and **Close**, and never replaces your own Saved. A shared route plans from the sharer's starting point. Each open camera also has its own link (`index.html#cam-<id>`), so you can bookmark a corner.
@@ -83,6 +83,7 @@ node tests/tour.test.js "file://$PWD/index.html"     # auto tour (fake clock)
 node tests/share.test.js "file://$PWD/index.html"    # share links (clipboard and share sheet recorded)
 node tests/theme.test.js "file://$PWD/index.html"    # theme: colours, readable text everywhere, square pins, scan line
 node tests/lights.test.js "file://$PWD/index.html"   # traffic lights (the relay is stubbed with saved camera pictures)
+node tests/relay-live.test.js "https://usersektax.github.io/nyc-traffic-cams/"  # the real relay reads real lights (served from this folder)
 node tests/lights-data.test.js                       # lights.js: light positions, directions, saved pictures
 node --test relay/*.test.mjs                         # the relay Worker (no Cloudflare account needed)
 python3 -m unittest -q tests/update_test.py           # refreshing cameras.js safely

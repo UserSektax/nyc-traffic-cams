@@ -4,6 +4,7 @@
 //   node tests/app.test.js file://$PWD/index.html
 //   SHOTS=/some/dir node tests/iphone.test.js http://localhost:8000/   (also saves screenshots)
 const { chromium, devices } = require('playwright');
+const fs = require('fs');
 const path = require('path');
 
 const BASE = process.argv[2];
@@ -67,11 +68,32 @@ const FAKE_YT = `window.YT = { Player: function (el, opts) {
 if (window.onYouTubeIframeAPIReady) window.onYouTubeIframeAPIReady();`;
 const fakeYouTube = ctx => ctx.route('**/www.youtube.com/iframe_api', r => r.fulfill({ contentType: 'text/javascript', body: FAKE_YT }));
 
+// Serves this folder at the web address `site` (ending in /) inside `ctx`, so a page can be loaded from that
+// address without a server running. Like server.py it answers api/cameras, with the saved list. Returns `site`.
+const ROOT = path.join(__dirname, '..');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+async function serveSite(ctx, site) {
+  const base = new URL(site).pathname;
+  await ctx.route(site + '**', route => {
+    const rel = decodeURIComponent(new URL(route.request().url()).pathname.slice(base.length)) || 'index.html';
+    if (rel === 'api/cameras') {
+      const saved = require('vm').runInNewContext(fs.readFileSync(path.join(ROOT, 'cameras.js'), 'utf8') + ';window.NYC_CAMERAS', { window: {} });
+      return route.fulfill({ contentType: 'application/json', body: JSON.stringify(saved.cameras) });
+    }
+    const file = path.join(ROOT, rel);
+    if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return route.fulfill({ status: 404, body: '' });
+    return route.fulfill({ body: fs.readFileSync(file), contentType: TYPES[path.extname(file)] || 'application/octet-stream' });
+  });
+  return site;
+}
+
 // Traffic lights: keeps lights.js's list but swaps its relay address for `relay` ('' turns the feature off),
 // optionally adding `extra` entries. Relay requests are answered from `pictures[id]`, looked up as each
 // request arrives so a test can swap pictures mid-run: a Buffer (a JPEG), or an async function returning
 // {status, body, contentType} (one that never resolves leaves the request hanging). Other ids get a gray
-// picture. NYC DOT pictures are stubbed gray too. Returns {requests}: every camera id the relay was asked for.
+// picture. NYC DOT pictures are stubbed gray too. The app's lights stay off on a page opened from a file, so this
+// also serves the folder at http://localhost:8000/ (what server.py serves). Returns {requests, url}: every camera
+// id the relay was asked for, and the address to load the page from.
 async function lightsSetup(ctx, { relay = 'https://relay.invalid', pictures = {}, extra = [] } = {}) {
   const requests = [];
   const gray = await makeJpeg(ctx.browser(), 'rgb(128,128,128)');
@@ -91,9 +113,9 @@ async function lightsSetup(ctx, { relay = 'https://relay.invalid', pictures = {}
       await route.fulfill({ ...res, headers: { 'access-control-allow-origin': '*' } }).catch(() => {});
     });
   }
-  return { requests };
+  return { requests, url: await serveSite(ctx, 'http://localhost:8000/') };
 }
 
 const camId = (page, name) => page.evaluate(n => window.NYC_CAMERAS.cameras.find(c => c.name === n).id, name);
 
-module.exports = { BASE, devices, launch, check, run, trackErrors, openSearch, shot, camId, makeJpeg, fakeYouTube, lightsSetup };
+module.exports = { BASE, devices, launch, check, run, trackErrors, openSearch, shot, camId, makeJpeg, fakeYouTube, lightsSetup, serveSite };

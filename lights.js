@@ -7,7 +7,7 @@
 // relay: the address of the picture relay (relay/worker.js). Empty turns the feature off.
 window.NYC_LIGHTS = {
   checked: '2026-12-18',
-  relay: '',
+  relay: 'https://nyc-lights-relay.nyc-cams-pukt.workers.dev',
   lights: [
     {id: 'f2b94b32-fc41-42b6-935d-8330374ca05a', dir: '1 Ave northbound', box: [148, 88, 7, 10]}, // 1 Ave @ 110 St
     {id: '311a7ce2-4648-45f7-8b69-32709361adb7', dir: '1 Ave northbound', box: [100, 96, 13, 27]}, // 1 Ave @ 96 St
