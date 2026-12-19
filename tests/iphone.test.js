@@ -27,8 +27,10 @@ run(async () => {
     manifest: document.querySelector('link[rel=manifest]')?.href,
     capable: document.querySelector('meta[name=apple-mobile-web-app-capable]')?.content,
     title: document.querySelector('meta[name=apple-mobile-web-app-title]')?.content,
+    tab: document.title,
   }));
-  check(head.icon && head.manifest && head.capable === 'yes' && head.title === 'NYC Cams', 'home-screen icon, manifest and app-mode tags present');
+  check(head.icon && head.manifest && head.capable === 'yes', 'home-screen icon, manifest and app-mode tags present');
+  check(head.title === '5HECK MAPS' && head.tab === '5HECK MAPS', `the home-screen and tab name is 5HECK MAPS (${head.title} / ${head.tab})`);
 
   await p.click('#searchBtn');
   await shot(p, 'iphone-search');

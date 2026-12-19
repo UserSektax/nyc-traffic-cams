@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>NYC traffic cams</title>
+<title>5HECK MAPS</title>
 <meta name="description" content="Watch New York City's public NYC DOT traffic cameras live: a searchable camera wall and map covering all five boroughs.">
 <meta name="theme-color" content="#cdc7ad">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="NYC Cams">
+<meta name="apple-mobile-web-app-title" content="5HECK MAPS">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -307,6 +307,7 @@ dialog.stream #vyt{display:inline}
       <button type="button" id="vshare" class="tool">Share</button>
     </div>
     <a id="vyt" href="#" target="_blank" rel="noopener">Watch on YouTube</a>
+    <a id="vwaze" href="#" target="_blank" rel="noopener">Drive there in Waze</a>
     <a id="vmaplink" href="#" target="_blank" rel="noopener">Open in Google Maps</a>
     <p id="vmsg" role="status"></p>
   </div>
@@ -830,6 +831,7 @@ function openViewer(id) {
   $('#vlname').textContent = c.name;
   $('#vstar').setAttribute('aria-pressed', state.fav.has(c.id));
   $('#vmaplink').href = `https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lng}`;
+  $('#vwaze').href = `https://waze.com/ul?ll=${c.lat},${c.lng}&navigate=yes`; // opens the Waze app on phones
   clearStage();
   clearReplay();
   lastCheck = '';

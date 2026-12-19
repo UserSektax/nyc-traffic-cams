@@ -81,6 +81,22 @@ run(async () => {
       check(await page.getAttribute('meta[name=theme-color]', 'content') === '#cdc7ad', 'the browser bar colour is parchment');
       const man = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'manifest.webmanifest'), 'utf8'));
       check(man.background_color === '#d8d2bb' && man.theme_color === '#cdc7ad', 'the home-screen app colours are parchment');
+      check(man.name === '5HECK MAPS' && man.short_name === '5HECK MAPS', `the home-screen app is called 5HECK MAPS (${man.short_name})`);
+      // Each icon: charcoal ground, parchment lettering, and the red camera cone; the right size.
+      for (const [file, size] of [['icon-512.png', 512], ['icon-192.png', 192], ['apple-touch-icon.png', 180]]) {
+        const b64 = fs.readFileSync(path.join(__dirname, '..', file)).toString('base64');
+        const px = await page.evaluate(async src => {
+          const im = new Image(); im.src = src; await im.decode();
+          const cv = Object.assign(document.createElement('canvas'), { width: im.width, height: im.height });
+          const g = cv.getContext('2d'); g.drawImage(im, 0, 0);
+          const d = g.getImageData(0, 0, im.width, im.height).data, near = (i, [r, gg, b]) => Math.abs(d[i] - r) + Math.abs(d[i + 1] - gg) + Math.abs(d[i + 2] - b) < 40;
+          let paper = 0, red = 0;
+          for (let i = 0; i < d.length; i += 4) { if (near(i, [228, 223, 202])) paper++; if (near(i, [138, 46, 31])) red++; }
+          return { w: im.width, h: im.height, corner: near(4 * (3 * im.width + 3), [59, 56, 48]), paper: paper / (d.length / 4), red: red / (d.length / 4) };
+        }, 'data:image/png;base64,' + b64);
+        check(px.w === size && px.h === size && px.corner && px.paper > 0.05 && px.red > 0.005,
+          `${file}: ${size}px, charcoal with parchment lettering and a red cone (${px.w}px, paper ${(px.paper * 100).toFixed(1)}%, red ${(px.red * 100).toFixed(1)}%)`);
+      }
       const hb = await css(page, 'header', 'backgroundImage');
       check(hb.includes('linear-gradient') && hb.includes(INK), 'the header has a charcoal strip behind the phone status bar');
     }
