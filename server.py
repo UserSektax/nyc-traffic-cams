@@ -9,9 +9,13 @@ read NYC DOT's list directly, so this server reads it and hands it to the page a
   python3 server.py                  # open http://localhost:8000
   python3 server.py --host 0.0.0.0   # also reachable from a phone on the same Wi-Fi
   python3 server.py --update         # refresh the bundled cameras.js, then exit
+  python3 server.py --down           # check every camera's picture, save down.js, then exit
 """
 import argparse
+import calendar
+import concurrent.futures
 import json
+import re
 import socket
 import sys
 import time
@@ -110,6 +114,97 @@ def lan_address():
         return None
 
 
+# ---- broken cameras (down.js): each camera's picture fetched twice, a minute apart ----
+PICTURE = "https://webcams.nyctmc.org/api/cameras/{}/image"
+TINY_BYTES = 3000         # a normal 352x240 picture is 7-25 KB; under 3 KB it's garbled blocks
+REFRESH_SECONDS = 12 * 3600
+MOST_DOWN = 0.25          # more than this share down means the check itself failed
+
+
+def fetch_picture(cid):
+    """One picture as {status, type, body}, or None if it couldn't be fetched."""
+    req = urllib.request.Request(f"{PICTURE.format(cid)}?t={time.time()}", headers={"User-Agent": "nyc-traffic-cams/1.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            return {"status": resp.status, "type": resp.headers.get("Content-Type", ""), "body": resp.read()}
+    except Exception:
+        return None
+
+
+def picture_ok(p):
+    """A complete JPEG: answered 200 as an image, with JPEG's start and end markers."""
+    return bool(p) and p["status"] == 200 and p["type"].startswith("image/") \
+        and p["body"][:2] == b"\xff\xd8" and p["body"].rstrip()[-2:] == b"\xff\xd9"
+
+
+def judge(first, second):
+    """Why a camera is down, from two pictures a minute apart, or None if it works.
+
+    One bad answer isn't enough (NYC DOT sometimes cuts a picture short), so each sign has to
+    show both times. NYC DOT stamps the time on every picture, so the same bytes twice means
+    the camera is stuck; its error screens ("Camera error", "Not enough power") never change either.
+    """
+    ok1, ok2 = picture_ok(first), picture_ok(second)
+    if not ok1 and not ok2:
+        return "no picture"
+    if not (ok1 and ok2):
+        return None
+    if first["body"] == second["body"]:
+        return "frozen"
+    if len(first["body"]) < TINY_BYTES and len(second["body"]) < TINY_BYTES:
+        return "garbled"
+    return None
+
+
+def check_down(ids, fetch=fetch_picture, wait=time.sleep, gap=60):
+    """{camera id: reason} for the cameras that look down."""
+    def round_():
+        with concurrent.futures.ThreadPoolExecutor(12) as pool:
+            return dict(zip(ids, pool.map(fetch, ids)))
+    start = time.time()
+    first = round_()
+    wait(max(0, gap - (time.time() - start)))
+    second = round_()
+    return {cid: why for cid in ids if (why := judge(first[cid], second[cid]))}
+
+
+def write_down(down, path=HERE / "down.js", now=None, total=None):
+    """Save down.js. Returns True if it wrote the file.
+
+    The same list is rewritten only when its check time is over 12 hours old (the app ignores
+    a list older than 36 hours), so the scheduled job commits only when something changed.
+    Refuses when more than a quarter of the cameras look down: that's the check failing, not NYC.
+    """
+    now = time.time() if now is None else now
+    if total and len(down) > MOST_DOWN * total:
+        print(f"Refused: {len(down)} of {total} cameras look down; keeping the old list.")
+        return False
+    if path.exists():
+        text = path.read_text(encoding="utf-8")
+        try:
+            old = json.loads(text[text.index("{"):text.rindex("}") + 1])
+            age = now - calendar.timegm(time.strptime(old["checked"], "%Y-%m-%dT%H:%M:%SZ"))
+            if old["down"] == down and age < REFRESH_SECONDS:
+                print(f"No changes ({len(down)} down).")
+                return False
+        except (ValueError, KeyError):
+            pass
+    checked = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now))
+    body = json.dumps({"checked": checked, "down": dict(sorted(down.items()))}, indent=0)
+    path.write_text(
+        "// Cameras whose picture looked broken when checked (frozen, no picture, or garbled).\n"
+        "// Refresh with: python3 server.py --down\n"
+        f"window.NYC_DOWN = {body};\n",
+        encoding="utf-8",
+    )
+    print(f"Saved {len(down)} down cameras to {path}")
+    return True
+
+
+def saved_ids(path=HERE / "cameras.js"):
+    return re.findall(r'"id":"([^"]+)"', path.read_text(encoding="utf-8"))
+
+
 def main():
     parser = argparse.ArgumentParser(description="Serve the NYC traffic camera viewer.")
     parser.add_argument("--host", default="127.0.0.1", help="use 0.0.0.0 to allow other devices")
@@ -117,7 +212,13 @@ def main():
     parser.add_argument("--update", action="store_true", help="refresh cameras.js and exit")
     parser.add_argument("--min", type=int, default=0, metavar="N",
                         help="with --update: refuse to save fewer than N cameras (exit code 1)")
+    parser.add_argument("--down", action="store_true", help="check every camera's picture, save down.js and exit")
     args = parser.parse_args()
+
+    if args.down:
+        ids = saved_ids()
+        write_down(check_down(ids), total=len(ids))
+        return
 
     if args.update:
         cams = fetch_cameras()

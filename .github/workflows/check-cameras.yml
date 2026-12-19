@@ -1,0 +1,41 @@
+# Checks every camera's picture every 3 hours and saves the broken ones to down.js: frozen (the
+# same picture a minute apart), no picture, or garbled. It commits only when the list changed, or
+# to refresh its check time twice a day (the app ignores a list older than 36 hours). Run it any
+# time from the Actions tab → Check cameras → Run workflow.
+name: Check cameras
+
+on:
+  schedule:
+    - cron: '41 */3 * * *'   # every 3 hours, at :41
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: commit-to-main
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check every camera's picture
+        run: python3 server.py --down
+      - name: Commit it if it changed
+        id: commit
+        run: |
+          if git diff --quiet down.js; then echo "No changes."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update broken camera list" -- down.js
+          git pull --rebase --quiet
+          git push
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+      - name: Rebuild the site
+        if: steps.commit.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds"

@@ -38,7 +38,7 @@ run(async () => {
   await page.click('[data-filter="Manhattan"]');
   const man = await page.evaluate(() => ({
     tiles: document.querySelectorAll('#grid .tile').length,
-    tags: document.querySelectorAll('#grid .tile .tag').length,
+    tags: document.querySelectorAll('#grid .tile[data-stream]').length, // video tiles (broken cameras carry a DOWN tag)
     dot: window.NYC_CAMERAS.cameras.filter(c => c.area === 'Manhattan').length,
   }));
   check(man.tags === 0 && man.tiles === man.dot, `borough filters show traffic cameras only (Manhattan ${man.tiles} of ${man.dot})`);

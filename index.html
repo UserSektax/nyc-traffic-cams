@@ -84,6 +84,9 @@ a.tool{color:var(--ink);text-decoration:none}
 .shot.ok .note{display:none}
 .shot.off .note{display:block;color:var(--field);background:var(--red)}
 .tag{position:absolute;top:8px;right:8px;padding:2px 7px;background:var(--red);color:var(--field);font-size:12px;font-weight:700;letter-spacing:.08em}
+.tile.down .tag{background:var(--ink);color:var(--bg)}
+.tile.down .shot img{opacity:.5;filter:grayscale(1)}
+#vdown{margin:0;color:var(--red);font-size:14px}
 .meta{display:flex;align-items:center;gap:8px;padding:0 0 0 1px}
 .name{flex:1;font-size:15px;line-height:1.3;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dist{color:var(--mute);font-size:13px;flex:none}
@@ -296,6 +299,7 @@ dialog.stream #vyt{display:inline}
     <button type="button" id="vprev2" class="icon" aria-label="Previous">‹</button>
     <button type="button" id="vnext2" class="icon" aria-label="Next">›</button>
     <span id="vstatus"></span>
+    <p id="vdown" hidden></p>
     <p id="vlight" hidden><span class="sig" data-light="unknown" role="img" aria-label="Light: can’t tell"><i></i><i></i><i></i></span><b id="vlcolor">Can’t tell</b> · <span id="vldir"></span><small>Read from the camera picture, about 2 s behind</small></p>
     <div class="vacts">
       <button type="button" id="vtour" class="tool" aria-pressed="false">▶ Tour</button>
@@ -312,6 +316,7 @@ dialog.stream #vyt{display:inline}
 <script src="streams.js"></script>
 <script src="directions.js"></script>
 <script src="lights.js"></script>
+<script src="down.js"></script>
 <script>
 {
 const BOROUGHS = {Manhattan: 'M', Brooklyn: 'BK', Queens: 'Q', Bronx: 'BX', 'Staten Island': 'SI'}; // badge letters
@@ -328,6 +333,16 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const boro = area => BOROUGHS[area] || OTHER_AREAS[area] || '•';
 const isStream = c => c?.kind === 'stream';
+// ---- broken cameras: down.js, written every few hours by a scheduled check (server.py --down) ----
+// A list older than 36 hours is ignored, so a stopped check can't hide cameras for good.
+const DOWN_MAX_AGE = 36 * 3600e3;
+const DOWN = (() => {
+  const d = window.NYC_DOWN, at = Date.parse(d?.checked);
+  return d && d.down && Date.now() - at < DOWN_MAX_AGE ? new Map(Object.entries(d.down)) : new Map();
+})();
+const DOWN_WHY = {frozen: 'its picture hasn’t changed', 'no picture': 'it sends no picture', garbled: 'its picture is garbled'};
+const isDown = c => DOWN.has(c?.id);
+const downAt = () => new Date(window.NYC_DOWN.checked).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
 
 // ---- saved settings (one browser only) ----
 const saved = (() => { try { return JSON.parse(localStorage.getItem('nyc-cams')) || {}; } catch { return {}; } })();
@@ -382,7 +397,8 @@ async function loadCameras() {
   state.cams = [...cams.filter(ok).map(item), ...streams]
     .sort((a, b) => a.name.localeCompare(b.name, 'en', {numeric: true, sensitivity: 'base'}));
   state.byId = new Map(state.cams.map(c => [c.id, c]));
-  $('#source').textContent = source;
+  const down = state.cams.filter(isDown).length;
+  $('#source').textContent = source + (down ? ` ${down} camera${down > 1 ? 's look' : ' looks'} broken (checked ${downAt()}).` : '');
 }
 
 // ---- filtering ----
@@ -401,7 +417,7 @@ function compute() {
   if (state.route) { state.list = state.route.cams; return; } // a route shows its own cameras, in driving order
   if (state.shared) { state.list = state.shared.map(id => state.byId.get(id)).filter(Boolean); return; }
   if (state.here) list.sort((a, b) => a.dist - b.dist);
-  state.list = list;
+  state.list = [...list.filter(c => !isDown(c)), ...list.filter(isDown)]; // broken cameras last
 }
 function refresh() {
   compute();
@@ -516,8 +532,8 @@ function refreshTile(tile) {
 function tileHtml(c) {
   const abbr = boro(c.area);
   const fav = state.fav.has(c.id);
-  return `<article class="tile" data-id="${esc(c.id)}"${isStream(c) ? ' data-stream' : ''}>
-<button type="button" class="shot" data-act="open" aria-label="Watch ${esc(c.name)}"><span class="note">Loading…</span>${isStream(c) ? '<span class="tag">VIDEO</span>' : ''}</button>
+  return `<article class="tile${isDown(c) ? ' down' : ''}" data-id="${esc(c.id)}"${isStream(c) ? ' data-stream' : ''}>
+<button type="button" class="shot" data-act="open" aria-label="Watch ${esc(c.name)}"><span class="note">Loading…</span>${isStream(c) ? '<span class="tag">VIDEO</span>' : isDown(c) ? '<span class="tag" title="Looks broken">DOWN</span>' : ''}</button>
 <div class="meta"><span class="bullet" title="${esc(c.area)}">${abbr}</span>${lightsOn() && LIGHTS.has(c.id) ? sigHtml(c.id) : ''}<span class="name" title="${esc(c.name)}">${esc(c.name)}</span>${c.dist != null ? `<span class="dist">${c.dist < 10 ? c.dist.toFixed(1) : Math.round(c.dist)} mi</span>` : ''}<button type="button" class="star" data-act="fav" aria-pressed="${fav}" aria-label="Save ${esc(c.name)}">★</button></div>
 </article>`;
 }
@@ -821,6 +837,8 @@ function openViewer(id) {
   playing = null;
   clearInterval(vtimer);
   showViewerLight(c);
+  $('#vdown').hidden = !isDown(c);
+  if (isDown(c)) $('#vdown').textContent = `Looks broken: ${DOWN_WHY[DOWN.get(c.id)] || 'its picture looks wrong'} (checked ${downAt()}).`;
   const stream = isStream(c);
   dlg.classList.toggle('stream', stream);
   const note = stage.querySelector('.note');
@@ -869,12 +887,15 @@ function scan() {
   stage.classList.add('scan');
 }
 
-function step(dir) {
+// The tour passes over broken cameras (skipDown); stepping by hand still stops on them.
+function step(dir, skipDown = false) {
   if (!state.open) return;
-  const list = state.list.length ? state.list : state.cams;
+  const list = state.list.length ? state.list : state.cams, n = list.length;
   const i = list.findIndex(c => c.id === state.open.id);
-  const next = list[(i + dir + list.length) % list.length];
-  if (next) openViewer(next.id);
+  for (let k = 1; k <= n; k++) {
+    const next = list[((i + dir * k) % n + n) % n];
+    if (!skipDown || !isDown(next) || next.id === state.open.id) return openViewer(next.id);
+  }
 }
 
 // ---- tour: step through the list by itself, keeping the screen awake where the browser allows ----
@@ -885,7 +906,7 @@ async function keepAwake() {
 }
 function startTour() {
   clearInterval(tourTimer);
-  tourTimer = setInterval(() => step(1), TOUR_MS);
+  tourTimer = setInterval(() => step(1, true), TOUR_MS);
   $('#vtour').setAttribute('aria-pressed', 'true');
   $('#vtour').textContent = '■ Stop';
   keepAwake();
