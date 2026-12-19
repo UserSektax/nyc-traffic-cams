@@ -77,7 +77,7 @@ a.tool{color:var(--ink);text-decoration:none}
 
 #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(var(--tile),100%),1fr));gap:12px;padding:16px calc(16px + var(--sr)) 16px calc(16px + var(--sl))}
 .tile{position:relative;padding:5px 5px 0;border:1px solid var(--line);background:var(--panel)}
-.tile::after{content:"";position:absolute;inset:-1px;pointer-events:none;background:linear-gradient(var(--ink),var(--ink)) top left/10px 2px no-repeat,linear-gradient(var(--ink),var(--ink)) top left/2px 10px no-repeat,linear-gradient(var(--ink),var(--ink)) top right/10px 2px no-repeat,linear-gradient(var(--ink),var(--ink)) top right/2px 10px no-repeat,linear-gradient(var(--ink),var(--ink)) bottom left/10px 2px no-repeat,linear-gradient(var(--ink),var(--ink)) bottom left/2px 10px no-repeat,linear-gradient(var(--ink),var(--ink)) bottom right/10px 2px no-repeat,linear-gradient(var(--ink),var(--ink)) bottom right/2px 10px no-repeat}
+.tile::after,.board::after{content:"";position:absolute;inset:-1px;pointer-events:none;background:linear-gradient(var(--ink),var(--ink)) top left/10px 2px no-repeat,linear-gradient(var(--ink),var(--ink)) top left/2px 10px no-repeat,linear-gradient(var(--ink),var(--ink)) top right/10px 2px no-repeat,linear-gradient(var(--ink),var(--ink)) top right/2px 10px no-repeat,linear-gradient(var(--ink),var(--ink)) bottom left/10px 2px no-repeat,linear-gradient(var(--ink),var(--ink)) bottom left/2px 10px no-repeat,linear-gradient(var(--ink),var(--ink)) bottom right/10px 2px no-repeat,linear-gradient(var(--ink),var(--ink)) bottom right/2px 10px no-repeat}
 .shot{position:relative;display:block;width:100%;aspect-ratio:22/15;padding:0;border:0;background:var(--field) repeating-linear-gradient(135deg,var(--grid) 0 10px,transparent 10px 20px)}
 .shot img{display:block;width:100%;height:100%;object-fit:cover}
 .note{position:absolute;inset:8px auto auto 8px;padding:2px 8px;background:var(--ink);color:var(--bg);font-size:12px;letter-spacing:.08em;text-transform:uppercase}
@@ -102,6 +102,71 @@ a.tool{color:var(--ink);text-decoration:none}
 #vlight .sig i{width:7px;height:7px}
 #vldir{margin-right:10px}
 #vlight small{display:inline-block;color:var(--mute);font-size:12px;white-space:nowrap} /* wraps as one piece */
+
+/* subway: station boards in the same frames as camera tiles; line badges are squares in the line's colour */
+.ln{flex:none;display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 3px;font-weight:700;font-size:14px;line-height:1;vertical-align:middle}
+.lns{display:flex;flex-wrap:wrap;gap:4px}
+#subway{padding:16px calc(16px + var(--sr)) 16px calc(16px + var(--sl))}
+#boards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(440px,100%),1fr));gap:12px;align-items:start}
+.board{position:relative;padding:12px 14px 14px;border:1px solid var(--line);background:var(--panel)}
+.bhead{display:flex;align-items:center;gap:10px}
+.bhead h2{margin:0;font-size:20px;line-height:1.2;font-weight:600}
+.bhead small{flex:1;color:var(--mute);font-size:13px}
+.bhead .star{margin:-6px -8px -6px auto}
+.blines{margin:6px 0 12px}
+#subway h3,.subpop h3{margin:0 0 4px;color:var(--mute);font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.cols ul,.subpop ul{margin:0;padding:0;list-style:none}
+.cols li,.subpop li{display:flex;align-items:center;gap:8px;min-height:38px;border-top:1px solid var(--line);color:var(--ink);font-size:15px}
+.dest{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cols b,.subpop b{flex:none;font-size:20px;font-variant-numeric:tabular-nums}
+.cols b small,.subpop b small{color:var(--mute);font-size:12px;font-weight:400;letter-spacing:.04em}
+.soon b{color:var(--red)}
+.cols li.none,.subpop li.none{color:var(--mute);font-size:14px}
+.near{margin-top:14px}
+.strip{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.strip figure{margin:0}
+.strip .shot{border:1px solid var(--line)}
+.strip figcaption{margin-top:3px;color:var(--ink);font-size:12px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bempty{grid-column:1/-1;margin:0;padding:48px 16px;text-align:center;color:var(--mute)}
+#alerts{margin-bottom:12px;border:1px solid var(--line);background:var(--field)}
+#alerts summary{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 12px;cursor:pointer;list-style:none;font-size:15px}
+#alerts summary::-webkit-details-marker{display:none}
+.altag{flex:none;padding:2px 8px;background:var(--red);color:var(--field);font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+#alerttext{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#alerts[open] #alerttext{visibility:hidden}
+#alerts .ln,.alist .ln{min-width:18px;height:18px;font-size:11px}
+#alertlist{margin:0;padding:0 12px 6px;list-style:none;font-size:15px}
+#alertlist li{padding:8px 0;border-top:1px solid var(--line)}
+#subnote,#mapnote{margin:0 0 12px;color:var(--red);font-size:14px}
+#mapnote{margin:8px 0 0}
+#stations{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));gap:6px}
+#stationcount{grid-column:1/-1;margin:0 0 4px;color:var(--mute);font-size:15px}
+.stop{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 10px;border:1px solid var(--line);border-radius:0;background:var(--panel);text-align:left;font-size:15px}
+.stop[aria-pressed=true]{background:var(--field);border-color:var(--ink)}
+.sname{flex:1;font-weight:600;line-height:1.3}
+.sname small{display:block;color:var(--mute);font-size:13px;font-weight:400}
+.stop .lns{flex:0 1 auto;max-width:50%;justify-content:flex-end;gap:3px}
+.stop .ln{min-width:20px;height:20px;font-size:12px}
+#lineChips{width:100%}
+#lineChips button:not(.plain){min-width:44px;justify-content:center;padding:0 9px}
+#lineChips button[aria-pressed=true]:not(.plain){padding:0 9px 0 16px}
+body.subway-mode :is(#chips,#njlink,#filterline,#lightnote,#savedRoutes,#sharedbar,#routebar){display:none}
+#map .train{border:0;background:none}
+#map .train .ln{width:20px;height:20px;min-width:0;padding:0;border:1px solid var(--field);outline:1px solid var(--ink);font-size:12px;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif}
+#map.far .train .ln{width:8px;height:8px;margin:6px;border:0;font-size:0}
+#map .substop{cursor:pointer}
+#map #sublayer{box-shadow:none}
+#map .leaflet-popup-content-wrapper{border:1px solid var(--ink);border-radius:0;background:var(--field);color:var(--ink);box-shadow:none}
+#map .leaflet-popup-tip{background:var(--ink);box-shadow:none}
+#map .leaflet-popup-content{margin:12px 14px;font:14px/1.4 "Helvetica Neue",Helvetica,Arial,sans-serif}
+#map .leaflet-popup-close-button{display:none}
+#map .subpop p{padding:0;margin:8px 0 0;text-align:left;color:var(--ink)}
+.subpop .bhead{margin-bottom:6px}
+.subpop .bhead h2{font-size:16px}
+.subpop h3{margin-top:10px}
+.subpop li{min-height:32px;font-size:14px}
+.subpop b{font-size:16px}
 
 #map{height:calc(100dvh - 200px);min-height:420px;background:var(--bg)}
 #map p{padding:48px 16px;text-align:center;color:var(--mute)}
@@ -165,10 +230,10 @@ dialog.stream #vyt{display:inline}
 @media (max-width:700px){
   header{padding:calc(8px + var(--st)) calc(12px + var(--sr)) 8px calc(12px + var(--sl))}
   header::before{margin-bottom:8px}
-  .bar{gap:8px}
-  h1{font-size:15px;letter-spacing:.03em}
-  h1::before{display:none} /* phones: the whole name needs the room */
-  .tools{gap:4px}
+  .bar{flex-wrap:wrap;gap:6px} /* phones: the name, then the buttons on their own row */
+  h1{flex-basis:100%;font-size:17px;letter-spacing:.1em}
+  .tools{width:100%;gap:4px}
+  .tools .tool{flex:1 1 auto}
   .tool{padding:0 8px 0 12px;font-size:13px;letter-spacing:0}
   .tool[aria-pressed=true]::before,.tool[aria-expanded=true]::before{left:3px}
   #savedBtn .lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -177,11 +242,18 @@ dialog.stream #vyt{display:inline}
   #near{flex:1}
   #setPanel label{flex:1}
   #setPanel select{flex:1;min-width:0}
+  #subway{padding:8px calc(8px + var(--sr)) calc(8px + var(--sb)) calc(8px + var(--sl))}
+  .board{padding:10px 10px 12px}
+  .cols{gap:10px}
+  .cols li{gap:6px;padding:4px 0;font-size:13px;line-height:1.2}
+  .cols .dest{white-space:normal;overflow-wrap:anywhere}
+  .cols section{display:grid;grid-template-rows:auto 1fr}
+  .cols{grid-template-rows:auto 1fr}
+  #subway .cols h3{font-size:11px;letter-spacing:.04em}
   #grid{padding:4px calc(4px + var(--sr)) calc(4px + var(--sb)) calc(4px + var(--sl));gap:6px}
   .tile{padding:4px 4px 0}
   dialog{border-radius:0;width:100vw}
 }
-@media (max-width:380px){h1{font-size:14px}} /* small phones (SE, mini): the whole name still fits */
 #vland{display:none}
 #vland .sig{position:absolute;top:calc(8px + var(--st));left:calc(8px + var(--sl));gap:2px;padding:3px}
 #vland .sig i{width:10px;height:10px}
@@ -209,6 +281,7 @@ dialog.stream #vyt{display:inline}
     <div class="tools">
       <button type="button" id="searchBtn" class="tool" aria-expanded="false" aria-controls="searchPanel">Search</button>
       <button type="button" id="savedBtn" class="tool" aria-pressed="false"><span class="star-ico" aria-hidden="true">★</span><span class="lbl">Saved</span> <small id="savedCount">0</small></button>
+      <button type="button" id="subBtn" class="tool" aria-pressed="false">Subway</button>
       <button type="button" id="viewBtn" class="tool">Map</button>
       <button type="button" id="setBtn" class="tool" aria-expanded="false" aria-controls="setPanel" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg></button>
     </div>
@@ -216,6 +289,7 @@ dialog.stream #vyt{display:inline}
   <div id="searchPanel" class="panel" hidden>
     <input id="q" type="search" placeholder="Search a street, e.g. Broadway 42" autocomplete="off" aria-label="Search cameras">
     <div id="chips" class="chips" role="group" aria-label="Filter by borough"></div>
+    <div id="lineChips" class="chips" role="group" aria-label="Filter by subway line" hidden></div>
     <button type="button" id="near" aria-pressed="false">Nearest first</button>
     <a id="njlink" href="https://511nj.org/" target="_blank" rel="noopener">New Jersey cameras ↗</a>
   </div>
@@ -257,17 +331,25 @@ dialog.stream #vyt{display:inline}
     <button type="button" id="sharedAdd" class="tool">Add to my Saved</button>
     <button type="button" id="sharedClose" class="tool">Close</button>
   </div>
+  <p id="mapnote" hidden>Can’t reach the train data right now. Trying again shortly.</p>
   <p id="msg" role="status"></p>
 </header>
 
 <main>
   <section id="grid" aria-label="Cameras"></section>
   <p id="empty" hidden></p>
+  <section id="subway" aria-label="Subway" hidden>
+    <p id="subnote" hidden>Can’t reach the train data. Showing the last times received.</p>
+    <details id="alerts" hidden><summary><span class="altag">Alerts <span id="alertcount"></span></span><span id="alerttext"></span></summary><ul id="alertlist"></ul></details>
+    <div id="stations" hidden></div>
+    <div id="boards"></div>
+  </section>
   <div id="map" hidden></div>
 </main>
 
 <footer>
   <p>Live images from the public NYC DOT traffic camera network (webcams.nyctmc.org). Snapshots update about every 2 seconds; only cameras on screen are refreshed. Live video streams by EarthCam on YouTube.</p>
+  <p>Subway times, alerts and train positions from the MTA’s live feeds. Trains on the map are placed between stops from their timing.</p>
   <p id="source"></p>
   <p>In the viewer, swipe the picture or press ← → to switch cameras. Esc closes.</p>
 </footer>
@@ -312,6 +394,7 @@ dialog.stream #vyt{display:inline}
 <script src="streams.js"></script>
 <script src="directions.js"></script>
 <script src="lights.js"></script>
+<script src="subway.js"></script>
 <script>
 {
 const BOROUGHS = {Manhattan: 'M', Brooklyn: 'BK', Queens: 'Q', Bronx: 'BX', 'Staten Island': 'SI'}; // badge letters
@@ -336,7 +419,8 @@ const state = {
   filter: 'all', q: '', here: null, open: null, shared: null, // shared: camera ids from someone's shared list
   rate: saved.rate === 2 ? 1 : Number.isFinite(saved.rate) ? saved.rate : 10, // Live used to be every 2 s
   size: saved.size || 'm',
-  view: saved.view === 'map' ? 'map' : 'grid',
+  view: ['map', 'subway'].includes(saved.view) ? saved.view : 'grid',
+  around: null, // the cameras beside a station, while one opened from its board is in the viewer
   fav: new Set(Array.isArray(saved.fav) ? saved.fav : []),
   routes: (Array.isArray(saved.routes) ? saved.routes : []) // saved routes: {name, from: {lat, lng}, to: camera id}
     .filter(r => r && typeof r.name === 'string' && r.to && Number.isFinite(r.from?.lat) && Number.isFinite(r.from?.lng)),
@@ -408,7 +492,7 @@ function refresh() {
   renderChips();
   renderFilterLine();
   renderSavedRoutes();
-  if (state.view === 'grid') renderGrid(); else drawMarkers();
+  if (state.view === 'grid') renderGrid(); else if (state.view === 'map') drawMarkers(); else subway.show();
 }
 
 // saved routes sit above the Saved list; a route whose camera has gone (after a list update) is skipped
@@ -434,7 +518,7 @@ function renderChips() {
   $('#chips').innerHTML = chips.map(([id, html, cls]) =>
     `<button type="button" class="${cls}" data-filter="${esc(id)}" aria-pressed="${state.filter === id}">${html}</button>`).join('');
   $('#savedCount').textContent = state.fav.size;
-  $('#savedBtn').setAttribute('aria-pressed', state.filter === 'fav');
+  $('#savedBtn').setAttribute('aria-pressed', state.filter === 'fav' && state.view !== 'subway');
 }
 
 // "Brooklyn · “broadway” · nearest first · 12 cameras", shown only while something narrows or sorts the list
@@ -458,6 +542,7 @@ function setFilter(filter) {
   dropRoute();
   state.shared = null;
   state.filter = filter;
+  leaveSubway();
   refresh();
 }
 
@@ -801,12 +886,13 @@ function playStream(c) {
   }, () => { if (playing === c.id) streamNote('Couldn’t load the video player.'); });
 }
 
-function openViewer(id) {
+function openViewer(id, around = state.open ? state.around : null) {
   const c = state.byId.get(id);
   if (!c) return;
   const leaving = stage.querySelector(':scope > img');
   if (state.open && leaving?._t) remember(state.open.id, leaving); // swiping back is instant too
   state.open = c;
+  state.around = around;
   const abbr = boro(c.area);
   $('#vbullet').textContent = abbr;
   $('#vbullet').title = c.area;
@@ -841,7 +927,7 @@ function openViewer(id) {
   }
   if (!dlg.open) dlg.showModal();
   history.replaceState(null, '', `#cam-${c.id}`);
-  const list = state.list.length ? state.list : state.cams;
+  const list = state.around || (state.list.length ? state.list : state.cams);
   const i = list.findIndex(x => x.id === c.id);
   if (i >= 0 && list.length > 1) for (const d of [1, -1]) preload(list[(i + d + list.length) % list.length].id);
 }
@@ -871,7 +957,7 @@ function scan() {
 
 function step(dir) {
   if (!state.open) return;
-  const list = state.list.length ? state.list : state.cams;
+  const list = state.around || (state.list.length ? state.list : state.cams);
   const i = list.findIndex(c => c.id === state.open.id);
   const next = list[(i + dir + list.length) % list.length];
   if (next) openViewer(next.id);
@@ -910,6 +996,7 @@ dlg.addEventListener('close', () => {
   clearInterval(vtimer);
   clearInterval(ltimer);
   state.open = null;
+  state.around = null;
   clearStage();
   clearReplay();
   stopStream();
@@ -994,10 +1081,13 @@ async function showMap() {
     coneRenderer = L.svg({pane: 'cones'});
     cones = L.layerGroup().addTo(map);
     map.on('moveend', drawCones);
+    subway.attach(map);
+    map.on('zoomend', () => { if (subway.crowded() !== smallPins) drawMarkers(); });
     map.on('moveend', lightTick); // pins that came into view get read
   }
   map.invalidateSize();
   drawMarkers();
+  subway.drawLayer();
 }
 // A map pin drawn as a square (side 2 × radius) instead of a circle; set up once Leaflet has loaded.
 let SquareMarker = null;
@@ -1040,16 +1130,18 @@ function drawCones() {
     if (b !== undefined && view.contains([c.lat, c.lng])) cone(c, b).addTo(cones).getElement()?.setAttribute('data-cam', c.id);
   }
 }
+let smallPins = false;
 function drawMarkers() {
   if (!map) return;
   markers.clearLayers();
   pins.clear();
   const lit = lightsOn();
+  smallPins = subway.crowded(); // zoomed out with the subway on: small camera pins, so the trains stand out
   for (const c of state.list) {
     const light = lit && LIGHTS.has(c.id);
     const pin = squareMarker([c.lat, c.lng], isStream(c) ? {radius: 8, weight: 2, color: '#e4dfca', fillColor: '#8a2e1f', fillOpacity: 1}
       : light ? {radius: 7, weight: 2, color: '#e4dfca', fillColor: SIG[lightState.get(c.id)] || '#3b3830', fillOpacity: 1}
-      : {radius: 6, weight: 1.5, color: '#e4dfca', fillColor: '#3b3830', fillOpacity: 1})
+      : {radius: smallPins ? 2 : 6, weight: smallPins ? 0 : 1.5, color: '#e4dfca', fillColor: '#3b3830', fillOpacity: smallPins ? .45 : 1})
       .bindTooltip(esc(c.name), {direction: 'top', offset: [0, -6]})
       .on('click', () => openViewer(c.id))
       .addTo(markers);
@@ -1140,6 +1232,7 @@ async function startRoute(cam, start = null) {
     $('#routeApple').href = `https://maps.apple.com/?saddr=${from.lat},${from.lng}&daddr=${cam.lat},${cam.lng}&dirflg=d`;
     $('#routebar').hidden = false;
     closePanels();
+    leaveSubway();
     refresh();
   } catch {
     dropRoute();
@@ -1160,25 +1253,37 @@ function endRoute() {
   refresh();
 }
 
+function leaveSubway() { if (state.view === 'subway') setView('grid'); } // choosing cameras goes to the cameras
 function setView(view) {
+  if (state.view === 'subway' || view === 'subway') { $('#q').value = ''; state.q = ''; subway.find(''); } // each view searches its own things
   state.view = view;
   save();
+  $('#subBtn').setAttribute('aria-pressed', view === 'subway');
+  $('#subway').hidden = view !== 'subway';
+  document.body.classList.toggle('subway-mode', view === 'subway');
+  $('#q').placeholder = view === 'subway' ? 'Search a station, e.g. Bedford Av' : 'Search a street, e.g. Broadway 42';
+  $('#q').setAttribute('aria-label', view === 'subway' ? 'Search stations' : 'Search cameras');
+  $('#mapnote').hidden = true;
   $('#viewBtn').textContent = view === 'map' ? 'Grid' : 'Map';
   $('#routeView').textContent = view === 'map' ? 'Show cameras' : 'Show on map';
   document.body.classList.toggle('map-mode', view === 'map');
   $('#grid').hidden = view !== 'grid';
   $('#map').hidden = view !== 'map';
   $('#empty').hidden = true;
+  subway.show();
   refresh();
   if (view === 'map') showMap();
 }
+
+const subway = window.NYC_SUBWAY({$, esc, words, state, miles, frame, openViewer, squareMarker, onLayer: () => { $('#mapnote').hidden = true; drawMarkers(); }});
 
 // ---- controls ----
 $('#chips').addEventListener('click', e => {
   const b = e.target.closest('[data-filter]');
   if (b) setFilter(b.dataset.filter);
 });
-$('#savedBtn').addEventListener('click', () => setFilter(state.filter === 'fav' ? 'all' : 'fav'));
+$('#savedBtn').addEventListener('click', () => setFilter(state.filter === 'fav' && state.view !== 'subway' ? 'all' : 'fav'));
+$('#subBtn').addEventListener('click', () => { closePanels(); setView(state.view === 'subway' ? 'grid' : 'subway'); });
 $('#clear').addEventListener('click', () => {
   state.q = '';
   $('#q').value = '';
@@ -1198,12 +1303,15 @@ for (const [btn, panel] of panels) {
     closePanels();
     panel.hidden = !open;
     btn.setAttribute('aria-expanded', String(open));
+    subway.show();
+    if (open && state.view === 'subway') scrollTo(0, 0);
     if (open && panel.id === 'searchPanel') $('#q').focus();
   });
 }
 let typing = null;
 $('#q').addEventListener('input', e => {
   clearTimeout(typing);
+  if (state.view === 'subway') { typing = setTimeout(() => subway.find(e.target.value), 150); return; }
   typing = setTimeout(() => { dropRoute(); state.shared = null; state.q = e.target.value; refresh(); }, 150);
 });
 $('#rate').addEventListener('change', e => { state.rate = +e.target.value; save(); schedule(); });
@@ -1289,6 +1397,7 @@ function openFromHash() {
     if (!ids.length) { say('None of the shared cameras are available anymore.'); return; }
     dropRoute();
     state.shared = ids;
+    leaveSubway();
     say('');
     refresh();
     return;
