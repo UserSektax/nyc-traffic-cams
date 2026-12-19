@@ -19,15 +19,16 @@ const L = win.NYC_LIGHTS;
 check(L && Array.isArray(L.lights), 'lights.js sets window.NYC_LIGHTS with a lights list');
 check(/^\d{4}-\d{2}-\d{2}$/.test(L.checked), 'it says when the lights were checked');
 check(L.relay === '' || /^https:\/\/[^/]+$/.test(L.relay), 'relay is empty or an https address without a trailing slash');
-check(L.lights.length >= 18 && L.lights.length <= 40, `between 18 and 40 lights (${L.lights.length})`);
+check(L.lights.length >= 120 && L.lights.length <= 200, `between 120 and 200 lights, after the every-camera scan (${L.lights.length})`);
 
 const cams = new Map(win.NYC_CAMERAS.cameras.map(c => [c.id, c]));
 const ids = L.lights.map(l => l.id);
 check(new Set(ids).size === ids.length, 'no camera is listed twice');
 const missing = ids.filter(id => !cams.has(id));
 check(!missing.length, `every light camera is in cameras.js ${missing.join(' ')}`);
-const badDir = L.lights.filter(l => !/^\S.* (northbound|southbound|eastbound|westbound)$/.test(l.dir || ''));
-check(!badDir.length, `every light says which traffic it controls ${badDir.map(l => l.id).join(' ')}`);
+// dir is the traffic the light controls, or '' where the camera's heading and the street database don't settle it.
+const badDir = L.lights.filter(l => typeof l.dir !== 'string' || (l.dir !== '' && !/^\S.* (northbound|southbound|eastbound|westbound)$/.test(l.dir)));
+check(!badDir.length, `every light names the traffic it controls, or leaves it blank ${badDir.map(l => l.id).join(' ')}`);
 const okBox = b => Array.isArray(b) && b.length === 4 && b.every(Number.isInteger) &&
   b[0] >= 0 && b[1] >= 0 && b[0] + b[2] <= 352 && b[1] + b[3] <= 240 && b[2] >= 3 && b[2] <= 24 && b[3] >= 3 && b[3] <= 30;
 const badBox = L.lights.filter(l => !okBox(l.box));

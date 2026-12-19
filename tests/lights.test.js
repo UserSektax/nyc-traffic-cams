@@ -229,6 +229,14 @@ run(async () => {
     check(await textReaches(page, '#vlcolor', 'Green') && await page.getAttribute('#vlight .sig', 'aria-label') === 'Light: green',
       'viewer line follows a change');
 
+    // A light whose controlled traffic isn't known names no street: the line says a signal is in view.
+    const blank = await page.evaluate(() => window.NYC_LIGHTS.lights.find(l => l.dir === '')?.id);
+    check(!!blank, 'lights.js has a light with no direction');
+    await page.evaluate(id => { location.hash = '#cam-' + id; }, blank);
+    check(await page.waitForFunction(id => document.querySelector('#vname').textContent === window.NYC_CAMERAS.cameras.find(c => c.id === id).name, blank) &&
+      await page.isVisible('#vlight') && await page.textContent('#vldir') === 'Signal in view',
+      `a light with no direction reads "Signal in view" (${await page.textContent('#vldir')})`);
+
     // A camera with no light, and a stream: no light line.
     const order = await page.$$eval('#grid .tile', ts => ts.map(t => t.dataset.id));
     const isLight = id => lightIds.includes(id);

@@ -858,7 +858,7 @@ function showViewerLight(c) {
   $('#vland .sig').hidden = !lit;
   $('#vlight').hidden = !lit;
   if (!lit) return;
-  $('#vldir').textContent = LIGHTS.get(c.id).dir;
+  $('#vldir').textContent = LIGHTS.get(c.id).dir || 'Signal in view'; // '' where the controlled traffic isn't known
   setLight(c.id, lightState.get(c.id) || 'unknown');
   viewerLight();
   ltimer = setInterval(viewerLight, LIGHT_VIEWER_MS);

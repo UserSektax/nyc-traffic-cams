@@ -74,8 +74,17 @@ run(async () => {
   await p2.waitForSelector('path.oneway', { state: 'attached' });
   await p2.click('#lyOneway');
   check(await p2.getAttribute('#lyOneway', 'aria-pressed') === 'false' && !await p2.locator('path.oneway').count(), 'the switch takes them away');
-  const kept = await p2.evaluate(() => JSON.parse(localStorage.getItem('nyc-cams')).layers.oneway);
-  const p3 = await ctx2.newPage(); // a second visit
+  const saved = await p2.evaluate(() => localStorage.getItem('nyc-cams'));
+  const kept = JSON.parse(saved).layers.oneway;
+  // a second visit, starting from what the first one saved (a fresh browser, so no write can still be on its way)
+  const ctx3 = await browser.newContext({ viewport: { width: 1000, height: 800 } });
+  await ctx3.addInitScript(([v]) => {
+    if (!sessionStorage.getItem('seeded')) { localStorage.setItem('nyc-cams', v); sessionStorage.setItem('seeded', '1'); }
+    let l;
+    Object.defineProperty(window, 'L', { configurable: true, get: () => l, set: x => { l = x; x.Map.addInitHook(function () { window.__map = this; }); } });
+  }, [saved]);
+  await ctx3.route('**/data.cityofnewyork.us/resource/inkn-q76z.json**', r => r.fulfill(json(ROWS)));
+  const p3 = await ctx3.newPage();
   trackErrors(p3, errors);
   await p3.goto(BASE);
   await p3.waitForFunction(() => window.__map);
