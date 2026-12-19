@@ -26,6 +26,7 @@ In the big viewer, swipe the picture left or right to change cameras. Turn the p
   - It's read from a picture about 2 seconds old, so it can be a moment behind. Gray means it can't tell right now: glare, rain, a yellow that looks orange, or an operator turned the camera. It's for looking, never for driving: always go by the real light. There are no sounds, alerts or countdowns.
   - Readings stop when Refresh is Paused or the app isn't on screen, and the viewer hides the line while you replay.
   - NYC doesn't publish its signal colours, so the picture is the only source. A web page can't read NYC DOT's pictures directly, so readings go through a tiny free relay (see [`relay/`](relay/README.md)). Without a relay address in `lights.js`, the feature is off and nothing else changes. Like the streams, lights only work from the hosted site or `server.py`, not from a double-clicked `index.html` (the relay only answers those addresses).
+- **Radar** and **Speeds** (switches at the top right of the map, remembered): Radar lays NOAA's rain and snow radar over the map, updated every 5 minutes. Speeds draws NYC DOT's measured road speeds as coloured lines: red under 15 mph, amber 15 to 35, green 35 and up. Tap a line for its road and speed. It only shows readings from the last 30 minutes; when NYC's feed has stopped updating (as it has since Dec 11, 2026), it draws nothing and says when the last reading was.
 - **Crossings**: every bridge and tunnel camera on one board, under a heading per crossing (Brooklyn, Manhattan, Williamsburg and Queensboro bridges, the tunnels, the GWB, the Verrazzano and more). Find it under **Crossings** in Search. The tour and the viewer's arrows go through it crossing by crossing.
 - **Broken cameras**: every 3 hours a job checks every camera's picture. One that's frozen (the same picture a minute apart, which is also how NYC's "Camera error" screens look), sends no picture, or sends a garbled one gets a **DOWN** tag, moves to the end of the list, and the tour skips it. The viewer says what's wrong. A camera aimed at the pavement still counts as working. If the check stops for more than 36 hours, the app ignores its old list.
 - **Search** (top bar): find a street ("broadway 42", "york avenue east 60th"), filter by borough, or sort **Nearest first**. A line under the bar says what's narrowing the list, with **Clear**.
@@ -70,6 +71,8 @@ Then open http://localhost:8000. The server fetches the current camera list from
 
 - Camera list and images: NYC DOT's public traffic camera service, `https://webcams.nyctmc.org/api/cameras` and `…/api/cameras/<id>/image`. These are the same feeds NYC DOT publishes at webcams.nyctmc.org.
 - Camera directions: NYC DOT doesn't publish them, so they come from the "Facing …" captions on the pictures, the direction codes in camera names (NB, EB…), one-way streets from [OpenStreetMap](https://www.openstreetmap.org/copyright) (© OpenStreetMap contributors), and a look at every picture.
+- Radar: NOAA/NWS's national radar mosaic (`opengeo.ncep.noaa.gov`, layer `conus_bref_qcd`), only while Radar is on.
+- Road speeds: NYC DOT's "Traffic Speeds" feed on NYC Open Data (`data.cityofnewyork.us`, dataset `i4gi-tjb9`), only while Speeds is on.
 - Routes: the free OSRM demo server (`router.project-osrm.org`), only when you tap Route.
 - Traffic light colours: read in your browser from the same NYC DOT pictures, fetched through the relay in `relay/` (a Cloudflare Worker).
 - Live video: [EarthCam](https://www.youtube.com/@EarthCam) on YouTube, played with YouTube's embedded player (privacy-enhanced mode, youtube-nocookie.com).
@@ -98,6 +101,7 @@ node --test relay/*.test.mjs                         # the relay Worker (no Clou
 node tests/down.test.js "file://$PWD/index.html"     # broken cameras: DOWN tag, listed last, tour skips them
 node tests/waze.test.js "file://$PWD/index.html"     # the viewer's Waze link
 node tests/crossings.test.js "file://$PWD/index.html" # the Crossings board
+node tests/overlays.test.js "file://$PWD/index.html"  # the map's Radar and Speeds switches
 python3 -m unittest -q tests/update_test.py           # refreshing cameras.js safely
 python3 -m unittest -q tests/down_test.py             # the broken-camera check's rules
 ```

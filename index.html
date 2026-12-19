@@ -73,6 +73,9 @@ a.tool{color:var(--ink);text-decoration:none}
 
 .bullet{flex:none;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:0;background:var(--ink);color:var(--bg);font-weight:700;font-size:11px;letter-spacing:.02em}
 .bullet.red{background:var(--red)}
+.layers{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.layers .tool{width:112px}
+#map #lyNote{max-width:230px;margin:0;padding:4px 8px;text-align:left;background:var(--field);border:1px solid var(--line);color:var(--ink);font-size:12px;line-height:1.35}
 .xhead{grid-column:1/-1;margin:14px 0 0;padding-bottom:4px;border-bottom:1px solid var(--line);font-size:15px;font-weight:600;letter-spacing:.1em;text-transform:uppercase}
 .xhead small{color:var(--mute);font-weight:400;letter-spacing:0}
 .xhead:first-child{margin-top:0}
@@ -366,13 +369,14 @@ const state = {
   rate: saved.rate === 2 ? 1 : Number.isFinite(saved.rate) ? saved.rate : 10, // Live used to be every 2 s
   size: saved.size || 'm',
   view: saved.view === 'map' ? 'map' : 'grid',
+  layers: {radar: !!saved.layers?.radar, speeds: !!saved.layers?.speeds}, // map overlays that are switched on
   fav: new Set(Array.isArray(saved.fav) ? saved.fav : []),
   routes: (Array.isArray(saved.routes) ? saved.routes : []) // saved routes: {name, from: {lat, lng}, to: camera id}
     .filter(r => r && typeof r.name === 'string' && r.to && Number.isFinite(r.from?.lat) && Number.isFinite(r.from?.lng)),
 };
 function save() {
   try {
-    localStorage.setItem('nyc-cams', JSON.stringify({rate: state.rate, size: state.size, view: state.view, fav: [...state.fav], routes: state.routes}));
+    localStorage.setItem('nyc-cams', JSON.stringify({rate: state.rate, size: state.size, view: state.view, fav: [...state.fav], routes: state.routes, layers: state.layers}));
   } catch {}
 }
 // messages show in the top bar and, since the viewer covers the bar, in the viewer too
@@ -1045,9 +1049,94 @@ async function showMap() {
     cones = L.layerGroup().addTo(map);
     map.on('moveend', drawCones);
     map.on('moveend', lightTick); // pins that came into view get read
+    setupOverlays();
   }
   map.invalidateSize();
   drawMarkers();
+}
+// ---- map overlays: Radar (NOAA's rain and snow radar) and Speeds (NYC DOT's road speeds), remembered ----
+const RADAR_WMS = 'https://opengeo.ncep.noaa.gov/geoserver/conus/conus_bref_qcd/ows';
+const SPEEDS_API = 'https://data.cityofnewyork.us/resource/i4gi-tjb9.json';
+const OVERLAY_MS = 5 * 60e3, SPEED_FRESH_MIN = 30; // refresh every 5 min; older speed readings aren't shown
+let radar = null, speeds = null, speedRenderer = null, overlayTimer = null, speedAsk = 0;
+// New York time as the speed feed writes it, e.g. 2026-12-19T04:12:00
+function nycTime(ms) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'}).formatToParts(new Date(ms)).map(x => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}`;
+}
+// "1:13 PM" or "Dec 11, 1:13 PM" from a feed time (already New York time)
+function feedTime(s, withDate) {
+  const [, y, mo, d, h, mi] = String(s).match(/(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/) || [];
+  if (!y) return 'an unknown time';
+  const date = new Date(Date.UTC(+y, +mo - 1, +d)).toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'});
+  return `${withDate ? date + ', ' : ''}${+h % 12 || 12}:${mi} ${+h < 12 ? 'AM' : 'PM'}`;
+}
+const speedColor = mph => mph < 15 ? '#8a2e1f' : mph < 35 ? '#c98a1b' : '#3f7f4f';
+const speedNote = t => { $('#lyNote').textContent = t; $('#lyNote').hidden = !t; };
+function setupOverlays() {
+  map.createPane('radar').style.zIndex = 300;  // over the base map, under the cones and pins
+  map.createPane('speeds').style.zIndex = 340;
+  speedRenderer = L.svg({pane: 'speeds'});
+  speeds = L.layerGroup().addTo(map);
+  const Switches = L.Control.extend({onAdd() {
+    const d = L.DomUtil.create('div', 'layers');
+    d.innerHTML = '<button type="button" id="lyRadar" class="tool" aria-pressed="false">Radar</button>'
+      + '<button type="button" id="lySpeeds" class="tool" aria-pressed="false">Speeds</button><p id="lyNote" role="status" hidden></p>';
+    L.DomEvent.disableClickPropagation(d);
+    return d;
+  }});
+  new Switches({position: 'topright'}).addTo(map);
+  for (const k of ['radar', 'speeds']) $(k === 'radar' ? '#lyRadar' : '#lySpeeds').addEventListener('click', () => {
+    state.layers[k] = !state.layers[k];
+    save();
+    applyOverlays();
+  });
+  applyOverlays();
+}
+function applyOverlays() {
+  const {radar: r, speeds: s} = state.layers;
+  $('#lyRadar').setAttribute('aria-pressed', r);
+  $('#lySpeeds').setAttribute('aria-pressed', s);
+  if (r && !radar) radar = L.tileLayer.wms(RADAR_WMS, {layers: 'conus_bref_qcd', format: 'image/png', transparent: true, opacity: .55,
+    pane: 'radar', attribution: 'Radar &copy; NOAA/NWS'}).addTo(map);
+  if (!r && radar) { radar.remove(); radar = null; }
+  if (s) loadSpeeds(); else { speedAsk++; speeds.clearLayers(); speedNote(''); }
+  clearInterval(overlayTimer);
+  if (r || s) overlayTimer = setInterval(() => {
+    if (document.hidden || state.view !== 'map') return;
+    radar?.setParams({t: Math.floor(Date.now() / OVERLAY_MS)}); // new radar every 5 minutes
+    if (state.layers.speeds) loadSpeeds();
+  }, OVERLAY_MS);
+}
+// The latest reading of each road link from the last 30 minutes. A stalled feed draws nothing and says since when.
+async function loadSpeeds() {
+  const ask = ++speedAsk;
+  const get = async q => (await fetch(`${SPEEDS_API}?${new URLSearchParams(q)}`, {cache: 'no-store'})).json();
+  try {
+    const rows = await get({$select: 'link_id,speed,link_points,link_name,data_as_of', $order: 'data_as_of DESC', $limit: '3000',
+      $where: `data_as_of > '${nycTime(Date.now() - SPEED_FRESH_MIN * 60e3)}'`});
+    if (ask !== speedAsk) return;
+    const latest = new Map();
+    for (const r of Array.isArray(rows) ? rows : []) if (!latest.has(r.link_id)) latest.set(r.link_id, r);
+    speeds.clearLayers();
+    let newest = '';
+    for (const r of latest.values()) {
+      const pts = String(r.link_points || '').trim().split(/\s+/).map(p => p.split(',').map(Number))
+        .filter(([a, b]) => a > 40.4 && a < 41.1 && b > -74.4 && b < -73.6);
+      const mph = Number(r.speed);
+      if (pts.length < 2 || !Number.isFinite(mph)) continue;
+      L.polyline(pts, {renderer: speedRenderer, className: 'speed', color: speedColor(mph), weight: 4, opacity: .85})
+        .bindTooltip(`${esc(r.link_name || 'Road')}: ${Math.round(mph)} mph`, {sticky: true}).addTo(speeds);
+      if (r.data_as_of > newest) newest = r.data_as_of;
+    }
+    if (speeds.getLayers().length) return speedNote(`Speeds from NYC DOT, as of ${feedTime(newest)}.`);
+    const [m] = await get({$select: 'max(data_as_of)'});
+    if (ask !== speedAsk) return;
+    speedNote(m?.max_data_as_of ? `NYC’s speed feed hasn’t updated since ${feedTime(m.max_data_as_of, true)}.` : 'No recent speeds from NYC DOT.');
+  } catch {
+    if (ask === speedAsk) speedNote('Couldn’t load speeds from NYC DOT.');
+  }
 }
 // A map pin drawn as a square (side 2 × radius) instead of a circle; set up once Leaflet has loaded.
 let SquareMarker = null;
