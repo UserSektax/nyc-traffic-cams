@@ -21,7 +21,7 @@ In the big viewer, swipe the picture left or right to change cameras. Turn the p
   - **Drive in Apple Maps** opens turn-by-turn directions with live traffic.
   - **Save route** keeps it under **Saved** with a name like "Home → Work". Tap it there to plan it again from the same starting point with a fresh drive time, wherever you are now; ✕ deletes it.
   - Routes come from the free [OSRM](https://project-osrm.org) service, which plans by road type and speed limits, not live traffic.
-- **Map**: every camera as a square pin. Tap one to watch it. Zoom in to street level and a see-through cone shows which way each camera faces (about 600 of them so far; a camera whose direction isn't known yet gets no cone).
+- **Map**: every camera as a square pin. Tap one to watch it. Zoom in to street level and every camera, subway stop and train on screen shows its name (a train says where it's headed); tap a name to open it. On a phone, a pin or stop also answers a tap a little outside its square. Zoom in to street level and a see-through cone shows which way each camera faces (about 600 of them so far; a camera whose direction isn't known yet gets no cone).
 - **Lights**: about 25 cameras look straight at a traffic light, and the app reads that light's colour from the camera picture. It shows as a small red, yellow or green square on the camera's tile, a line in the viewer ("Red · 1 Ave northbound", naming the traffic that light controls) and a coloured pin on the map. Find them all under **Lights** in Search.
   - It's read from a picture about 2 seconds old, so it can be a moment behind. Gray means it can't tell right now: glare, rain, a yellow that looks orange, or an operator turned the camera. It's for looking, never for driving: always go by the real light. There are no sounds, alerts or countdowns.
   - Readings stop when Refresh is Paused or the app isn't on screen, and the viewer hides the line while you replay.
@@ -114,6 +114,7 @@ node tests/tour.test.js "file://$PWD/index.html"     # auto tour (fake clock)
 node tests/share.test.js "file://$PWD/index.html"    # share links (clipboard and share sheet recorded)
 node tests/theme.test.js "file://$PWD/index.html"    # theme: colours, readable text everywhere, square pins, scan line
 node tests/oneway.test.js "file://$PWD/index.html"   # one-way street arrows (NYC Open Data is stubbed)
+node tests/labels.test.js "file://$PWD/index.html"   # name labels at street level, easier taps on a phone
 node tests/streets.test.js "file://$PWD/index.html"  # tap a street, the viewer's street line (NYC Open Data is stubbed)
 node tests/cones.test.js "file://$PWD/index.html"    # view cones on the map: data, placement, direction, zoom
 node tests/lights.test.js "file://$PWD/index.html"   # traffic lights (the relay is stubbed with saved camera pictures)

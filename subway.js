@@ -12,6 +12,15 @@ const LINES = [...'1234567ACEBDFMGJZLNQRWS', 'SIR'];
 const KEY = 'nyc-subway';
 const BOARD_MS = 20000, TRAIN_MS = 15000, EDGE_MS = 300000, TICK_MS = 5000;
 const NEAR_MILES = 0.5, NEAR_CAMS = 3;
+// From street level stops and trains wear tappable name labels, and on a touch screen a stop answers a tap a little
+// outside its square (the trains' larger tap area is in the CSS).
+const LABEL_ZOOM = 17, TAP_SLACK = matchMedia('(pointer: coarse)').matches ? 10 : 3;
+function tapLabel(marker, html, cls, onTap, side = 'right') {
+  marker.bindTooltip(html, {permanent: true, direction: side, offset: [side === 'left' ? -10 : 10, 0], interactive: true, className: cls});
+  const el = marker.getTooltip().getElement?.();
+  const hook = e => L.DomEvent.on(e, 'click', ev => { L.DomEvent.stop(ev); onTap(); });
+  if (el) hook(el); else marker.once('tooltipopen', t => hook(t.tooltip.getElement()));
+}
 
 const mem = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
 const S = {
@@ -212,7 +221,7 @@ function attach(m) {
     return switchBtn;
   };
   control.addTo(map);
-  map.on('zoomend', () => { if (S.layer) { drawLines(); drawStops(); far(); } });
+  map.on('zoomend', () => { if (S.layer) { drawLines(); drawStops(); drawTrains(); far(); } });
   map.on('popupclose', () => { if (openTrain) { openTrain = false; drawTrains(); } });
 }
 const far = () => map.getContainer().classList.toggle('far', map.getZoom() < 13);
@@ -321,8 +330,11 @@ function drawStops() {
   for (const s of stations) {
     if (!s.lines.some(shown)) continue;
     const mine = isSaved(s.id);
-    squareMarker([s.lat, s.lng], {renderer: stopSvg, radius: mine ? radius + 2 : radius, weight: z < 12 ? 1 : 2, color: INK, fillColor: mine ? '#8a2e1f' : '#e4dfca', fillOpacity: 1, className: 'substop'})
+    if (z >= 14) squareMarker([s.lat, s.lng], {renderer: stopSvg, radius: radius + TAP_SLACK, stroke: false, fillOpacity: 0, className: 'subhit'}) // a bigger, invisible square to tap
       .on('click', () => openStop(s)).addTo(stopLayer);
+    const m = squareMarker([s.lat, s.lng], {renderer: stopSvg, radius: mine ? radius + 2 : radius, weight: z < 12 ? 1 : 2, color: INK, fillColor: mine ? '#8a2e1f' : '#e4dfca', fillOpacity: 1, className: 'substop'})
+      .on('click', () => openStop(s)).addTo(stopLayer);
+    if (z >= LABEL_ZOOM) tapLabel(m, esc(plain(s.name)), 'stoplabel', () => openStop(s));
   }
 }
 async function openStop(s) {
@@ -401,6 +413,7 @@ function drawTrains() {
     const deg = heading(t), arrow = deg === null ? '' : `<i class="hd" style="transform:rotate(${deg}deg)"></i>`;
     const m = L.marker(at, {pane: 'subtrains', keyboard: false, icon: L.divIcon({className: 'train', html: arrow + badge(t.r), iconSize: [20, 20]})})
       .bindPopup(() => trainText(t), {minWidth: 160}).on('popupopen', () => { openTrain = true; }).addTo(trainLayer);
+    if (map.getZoom() >= LABEL_ZOOM) tapLabel(m, `to ${esc(plain(t.to || 'its last stop'))}`, 'trainlabel', () => m.openPopup(), 'left'); // trains to the left, so one at a station doesn't cover its name
     marks.push([m, t]);
   }
 }
