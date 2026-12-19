@@ -22,6 +22,10 @@ In the big viewer, swipe the picture left or right to change cameras. Turn the p
   - **Save route** keeps it under **Saved** with a name like "Home → Work". Tap it there to plan it again from the same starting point with a fresh drive time, wherever you are now; ✕ deletes it.
   - Routes come from the free [OSRM](https://project-osrm.org) service, which plans by road type and speed limits, not live traffic.
 - **Map**: every camera as a square pin. Tap one to watch it. Zoom in to street level and a see-through cone shows which way each camera faces (about 600 of them so far; a camera whose direction isn't known yet gets no cone).
+- **Lights**: about 25 cameras look straight at a traffic light, and the app reads that light's colour from the camera picture. It shows as a small red, yellow or green square on the camera's tile, a line in the viewer ("Red · 1 Ave northbound", naming the traffic that light controls) and a coloured pin on the map. Find them all under **Lights** in Search.
+  - It's read from a picture about 2 seconds old, so it can be a moment behind. Gray means it can't tell right now: glare, rain, a yellow that looks orange, or an operator turned the camera. It's for looking, never for driving: always go by the real light. There are no sounds, alerts or countdowns.
+  - Readings stop when Refresh is Paused or the app isn't on screen, and the viewer hides the line while you replay.
+  - NYC doesn't publish its signal colours, so the picture is the only source. A web page can't read NYC DOT's pictures directly, so readings go through a tiny free relay (see [`relay/`](relay/README.md)). Without a relay address in `lights.js`, the feature is off and nothing else changes. Like the streams, lights only work from the hosted site or `server.py`, not from a double-clicked `index.html` (the relay only answers those addresses).
 - **Search** (top bar): find a street ("broadway 42", "york avenue east 60th"), filter by borough, or sort **Nearest first**. A line under the bar says what's narrowing the list, with **Clear**.
 - **Saved**: star cameras to keep them under **Saved**. The app opens there whenever you have some. Saved cameras stay in that browser only: on iPhone, Safari and the home-screen app keep separate lists.
 - **Share**: share a camera (in the viewer), your Saved list (**Share list** at the top of Saved) or a route (on the route bar). On iPhone this opens the share sheet; elsewhere it copies the link. Opening a shared list shows those cameras with **Add to my Saved** and **Close**, and never replaces your own Saved. A shared route plans from the sharer's starting point. Each open camera also has its own link (`index.html#cam-<id>`), so you can bookmark a corner.
@@ -49,6 +53,8 @@ Then open http://localhost:8000. The server fetches the current camera list from
 | `index.html` | The whole app: page, styles and script. No build step. |
 | `cameras.js` | Saved copy of NYC DOT's camera list (id, name, borough, coordinates). |
 | `directions.js` | Which way each camera faces (degrees from north), for the map's cones. Cameras the weekly job adds get no cone until they're added here. |
+| `lights.js` | The cameras that see a traffic light: where the light is in the picture, which traffic it controls, and the relay address. |
+| `relay/` | The relay that lets the app read camera pictures (a Cloudflare Worker), with setup steps. |
 | `streams.js` | The live video streams (YouTube video id, name, location). If EarthCam restarts a stream, its new id goes here. |
 | `server.py` | Optional local server that serves the app plus a live `/api/cameras`, and refreshes `cameras.js` (`--update`). Python standard library only. |
 | `.github/workflows/update-cameras.yml` | Weekly job that refreshes `cameras.js`. |
@@ -59,6 +65,7 @@ Then open http://localhost:8000. The server fetches the current camera list from
 - Camera list and images: NYC DOT's public traffic camera service, `https://webcams.nyctmc.org/api/cameras` and `…/api/cameras/<id>/image`. These are the same feeds NYC DOT publishes at webcams.nyctmc.org.
 - Camera directions: NYC DOT doesn't publish them, so they come from the "Facing …" captions on the pictures, the direction codes in camera names (NB, EB…), one-way streets from [OpenStreetMap](https://www.openstreetmap.org/copyright) (© OpenStreetMap contributors), and a look at every picture.
 - Routes: the free OSRM demo server (`router.project-osrm.org`), only when you tap Route.
+- Traffic light colours: read in your browser from the same NYC DOT pictures, fetched through the relay in `relay/` (a Cloudflare Worker).
 - Live video: [EarthCam](https://www.youtube.com/@EarthCam) on YouTube, played with YouTube's embedded player (privacy-enhanced mode, youtube-nocookie.com).
 - The map uses [Leaflet](https://leafletjs.com) 1.9.4, loaded from unpkg only when you open the map. Map tiles come from Esri's Light Gray Canvas. The map needs internet; the grid only needs NYC DOT.
 
@@ -78,6 +85,10 @@ node tests/tour.test.js "file://$PWD/index.html"     # auto tour (fake clock)
 node tests/share.test.js "file://$PWD/index.html"    # share links (clipboard and share sheet recorded)
 node tests/theme.test.js "file://$PWD/index.html"    # theme: colours, readable text everywhere, square pins, scan line
 node tests/cones.test.js "file://$PWD/index.html"    # view cones on the map: data, placement, direction, zoom
+node tests/lights.test.js "file://$PWD/index.html"   # traffic lights (the relay is stubbed with saved camera pictures)
+node tests/relay-live.test.js "https://usersektax.github.io/nyc-traffic-cams/"  # the real relay reads real lights (served from this folder)
+node tests/lights-data.test.js                       # lights.js: light positions, directions, saved pictures
+node --test relay/*.test.mjs                         # the relay Worker (no Cloudflare account needed)
 python3 -m unittest -q tests/update_test.py           # refreshing cameras.js safely
 ```
 

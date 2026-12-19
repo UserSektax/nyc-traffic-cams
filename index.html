@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://webcams.nyctmc.org">
 <style>
-:root{--st:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);color-scheme:light;--bg:#d8d2bb;--panel:#cdc7ad;--field:#e4dfca;--line:#6f6a5c;--ink:#3b3830;--mute:#524e43;--red:#8a2e1f;--grid:rgb(59 56 48/.06);--tile:260px}
+:root{--st:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);color-scheme:light;--bg:#d8d2bb;--panel:#cdc7ad;--field:#e4dfca;--line:#6f6a5c;--ink:#3b3830;--mute:#524e43;--red:#8a2e1f;--grid:rgb(59 56 48/.06);--tile:260px;--sig-red:#ec4a2c;--sig-yellow:#f2b630;--sig-green:#3fbf5f;--sig-off:#57534a}
 body[data-size=s]{--tile:180px}body[data-size=l]{--tile:400px}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -90,6 +90,18 @@ a.tool{color:var(--ink);text-decoration:none}
 .star{flex:none;width:44px;height:44px;border:0;background:none;color:var(--mute);font-size:22px;line-height:1}
 .star[aria-pressed=true]{color:var(--ink)}
 #empty{padding:48px 16px;text-align:center;color:var(--mute)}
+/* a traffic light read from the camera picture: three cells, the lit one in its colour (top red, middle yellow, bottom green) */
+.sig{flex:none;display:inline-grid;gap:1px;padding:2px;background:var(--ink)}
+.sig i{display:block;width:5px;height:5px;background:var(--sig-off)}
+.sig[data-light=red] i:nth-child(1),.sig[data-light=all] i:nth-child(1){background:var(--sig-red)}
+.sig[data-light=yellow] i:nth-child(2),.sig[data-light=all] i:nth-child(2){background:var(--sig-yellow)}
+.sig[data-light=green] i:nth-child(3),.sig[data-light=all] i:nth-child(3){background:var(--sig-green)}
+#lightnote{margin:6px 0 0;color:var(--mute);font-size:14px}
+#vlight{order:-1;flex-basis:100%;margin:0;color:var(--ink)} /* its own line, under the status */
+#vlight .sig{vertical-align:middle;margin-right:8px}
+#vlight .sig i{width:7px;height:7px}
+#vldir{margin-right:10px}
+#vlight small{display:inline-block;color:var(--mute);font-size:12px;white-space:nowrap} /* wraps as one piece */
 
 #map{height:calc(100dvh - 200px);min-height:420px;background:var(--bg)}
 #map p{padding:48px 16px;text-align:center;color:var(--mute)}
@@ -171,6 +183,8 @@ dialog.stream #vyt{display:inline}
 }
 @media (max-width:380px){h1{font-size:14px}} /* small phones (SE, mini): the whole name still fits */
 #vland{display:none}
+#vland .sig{position:absolute;top:calc(8px + var(--st));left:calc(8px + var(--sl));gap:2px;padding:3px}
+#vland .sig i{width:10px;height:10px}
 /* phone turned sideways: pictures fill the screen; a stream keeps a slim bar above the video (nothing may sit on it) */
 @media (orientation:landscape) and (max-height:500px){
   dialog{width:100vw;height:100dvh;max-height:100dvh;border-radius:0;padding:0;overflow:hidden}
@@ -226,6 +240,7 @@ dialog.stream #vyt{display:inline}
     <p id="datanote">Live uses about 60 MB an hour for each camera on screen. The big viewer uses about 60 MB an hour. Video streams use about 1 GB an hour while open.</p>
   </div>
   <p id="filterline" hidden><span id="filtertext"></span><button type="button" id="clear">Clear</button></p>
+  <p id="lightnote" hidden>Read from the camera picture, about 2 s behind. Gray: can’t tell right now. Always go by the real light.</p>
   <div id="routebar" hidden>
     <p id="routeinfo"></p>
     <div class="routeacts">
@@ -269,7 +284,7 @@ dialog.stream #vyt{display:inline}
     <span class="note">Loading…</span>
     <button type="button" id="vprev" class="nav" aria-label="Previous camera">‹</button>
     <button type="button" id="vnext" class="nav" aria-label="Next camera">›</button>
-    <div id="vland"><span id="vlname"></span><button type="button" id="vlclose" aria-label="Close">✕</button></div>
+    <div id="vland"><span hidden class="sig" data-light="unknown" role="img" aria-label="Light: can’t tell"><i></i><i></i><i></i></span><span id="vlname"></span><button type="button" id="vlclose" aria-label="Close">✕</button></div>
   </div>
   <div id="vreplay" hidden>
     <label for="vscrub">Replay</label>
@@ -281,6 +296,7 @@ dialog.stream #vyt{display:inline}
     <button type="button" id="vprev2" class="icon" aria-label="Previous">‹</button>
     <button type="button" id="vnext2" class="icon" aria-label="Next">›</button>
     <span id="vstatus"></span>
+    <p id="vlight" hidden><span class="sig" data-light="unknown" role="img" aria-label="Light: can’t tell"><i></i><i></i><i></i></span><b id="vlcolor">Can’t tell</b> · <span id="vldir"></span><small>Read from the camera picture, about 2 s behind</small></p>
     <div class="vacts">
       <button type="button" id="vtour" class="tool" aria-pressed="false">▶ Tour</button>
       <button type="button" id="vroute" class="tool">Route</button>
@@ -295,6 +311,7 @@ dialog.stream #vyt{display:inline}
 <script src="cameras.js"></script>
 <script src="streams.js"></script>
 <script src="directions.js"></script>
+<script src="lights.js"></script>
 <script>
 {
 const BOROUGHS = {Manhattan: 'M', Brooklyn: 'BK', Queens: 'Q', Bronx: 'BX', 'Staten Island': 'SI'}; // badge letters
@@ -378,7 +395,7 @@ function compute() {
   const q = words(state.q);
   const f = state.filter;
   const list = state.cams.filter(c =>
-    (f === 'all' || (f === 'fav' ? state.fav.has(c.id) : f === 'streams' ? isStream(c) : c.area === f && !isStream(c))) &&
+    (f === 'all' || (f === 'fav' ? state.fav.has(c.id) : f === 'streams' ? isStream(c) : f === 'lights' ? LIGHTS.has(c.id) : c.area === f && !isStream(c))) &&
     q.every(w => c.key.split(' ').some(k => k.startsWith(w))));
   for (const c of state.cams) c.dist = state.here ? miles(state.here, c) : null;
   if (state.route) { state.list = state.route.cams; return; } // a route shows its own cameras, in driving order
@@ -411,6 +428,7 @@ function renderChips() {
   const chips = [['all', '<span>All</span>', 'plain'],
     ...Object.entries(BOROUGHS).map(([name, abbr]) =>
       [name, `<span class="bullet">${abbr}</span><span>${esc(name)}</span> <small>${counts[name] || 0}</small>`, '']),
+    ...(lightsOn() ? [['lights', `<span class="sig" data-light="all" aria-hidden="true"><i></i><i></i><i></i></span><span>Lights</span> <small>${LIGHTS.size}</small>`, '']] : []),
     ['streams', `<span class="bullet red">▶</span><span>Streams</span> <small>${streams}</small>`, ''],
   ];
   $('#chips').innerHTML = chips.map(([id, html, cls]) =>
@@ -424,9 +442,11 @@ function renderFilterLine() {
   const parts = [];
   if (BOROUGHS[state.filter]) parts.push(state.filter);
   if (state.filter === 'streams') parts.push('Streams');
+  if (state.filter === 'lights') parts.push('Lights');
   if (state.q.trim()) parts.push(`“${state.q.trim()}”`);
   if (state.here) parts.push('nearest first');
   $('#filterline').hidden = !parts.length || !!state.route || !!state.shared;
+  $('#lightnote').hidden = !(state.filter === 'lights' && lightsOn() && !state.route && !state.shared);
   const n0 = state.shared?.length || 0;
   $('#sharedbar').hidden = !state.shared || !!state.route;
   $('#sharedtext').textContent = `Shared list · ${n0} camera${n0 === 1 ? '' : 's'}`;
@@ -477,6 +497,7 @@ const watcher = new IntersectionObserver(entries => {
     const tile = e.target;
     if (!e.isIntersecting) { visible.delete(tile); continue; }
     visible.add(tile);
+    tileLights([tile]);
     const age = Date.now() - (tile._t || 0);
     if (!tile._t || (tileEvery(tile) && age > tileEvery(tile))) refreshTile(tile);
   }
@@ -497,7 +518,7 @@ function tileHtml(c) {
   const fav = state.fav.has(c.id);
   return `<article class="tile" data-id="${esc(c.id)}"${isStream(c) ? ' data-stream' : ''}>
 <button type="button" class="shot" data-act="open" aria-label="Watch ${esc(c.name)}"><span class="note">Loading…</span>${isStream(c) ? '<span class="tag">VIDEO</span>' : ''}</button>
-<div class="meta"><span class="bullet" title="${esc(c.area)}">${abbr}</span><span class="name" title="${esc(c.name)}">${esc(c.name)}</span>${c.dist != null ? `<span class="dist">${c.dist < 10 ? c.dist.toFixed(1) : Math.round(c.dist)} mi</span>` : ''}<button type="button" class="star" data-act="fav" aria-pressed="${fav}" aria-label="Save ${esc(c.name)}">★</button></div>
+<div class="meta"><span class="bullet" title="${esc(c.area)}">${abbr}</span>${lightsOn() && LIGHTS.has(c.id) ? sigHtml(c.id) : ''}<span class="name" title="${esc(c.name)}">${esc(c.name)}</span>${c.dist != null ? `<span class="dist">${c.dist < 10 ? c.dist.toFixed(1) : Math.round(c.dist)} mi</span>` : ''}<button type="button" class="star" data-act="fav" aria-pressed="${fav}" aria-label="Save ${esc(c.name)}">★</button></div>
 </article>`;
 }
 
@@ -517,12 +538,142 @@ let timer = null;
 function schedule() {
   clearInterval(timer);
   if (state.rate > 0) timer = setInterval(tick, state.rate * 1000);
+  clearInterval(lightTimer);
+  if (state.rate > 0) lightTimer = setInterval(lightTick, lightEvery());
+  else for (const id of lightState.keys()) setLight(id, 'unknown'); // paused: an old colour would mislead
 }
 function tick() {
   if (document.hidden || state.open || state.view !== 'grid') return;
   const tiles = [...visible].filter(t => !t.hasAttribute('data-stream') || Date.now() - (t._t || 0) >= PREVIEW_MS);
   const gap = Math.min(80, (state.rate * 1000) / Math.max(tiles.length, 1) / 2); // spread requests out
   tiles.forEach((tile, i) => setTimeout(() => tile.isConnected && refreshTile(tile), i * gap));
+}
+
+// ---- traffic lights: colours read from the camera pictures (lights.js), through a relay ----
+// NYC DOT's pictures can be shown but not read by a web page (no CORS header), so readings go through
+// the relay named in lights.js, which adds that header. Without a relay the feature is off entirely, and so it
+// is on a page opened from a file: the relay only answers the hosted site and server.py.
+const LIGHT_VIEWER_MS = 2000, LIGHT_TILE_MS = 4000;
+const LIGHTS = new Map();     // camera id -> {dir, box: [x, y, w, h] in 352x240 picture pixels}
+const lightState = new Map(); // camera id -> 'red' | 'yellow' | 'green' | 'unknown'
+const lightAt = new Map();    // camera id -> when its last reading started
+const inflight = new Set();
+const LIGHT_LABEL = {red: 'red', yellow: 'yellow', green: 'green', unknown: 'can’t tell'};
+const LIGHT_WORD = {red: 'Red', yellow: 'Yellow', green: 'Green', unknown: 'Can’t tell'};
+const SIG = {red: '#ec4a2c', yellow: '#f2b630', green: '#3fbf5f'}; // map pin fills; unknown keeps the usual ink
+const pins = new Map();       // camera id -> its map pin, while the map shows it
+const relayBase = () => location.protocol === 'file:' ? '' : String(window.NYC_LIGHTS?.relay || '');
+const lightsOn = () => !!relayBase() && LIGHTS.size > 0;
+const lightEvery = () => Math.max(state.rate * 1000, LIGHT_TILE_MS);
+let lightTimer = null;
+// Only cameras that are in the current list count (a weekly list update can drop one).
+function loadLights() {
+  const l = window.NYC_LIGHTS;
+  for (const x of l && Array.isArray(l.lights) ? l.lights : []) {
+    const c = state.byId.get(x?.id);
+    if (c && !isStream(c) && Array.isArray(x.box) && x.box.length === 4 && x.box.every(Number.isFinite)) LIGHTS.set(c.id, {dir: String(x.dir || ''), box: x.box});
+  }
+}
+function sigHtml(id) {
+  const c = lightState.get(id) || 'unknown';
+  return `<span class="sig" data-for="${esc(id)}" data-light="${c}" role="img" aria-label="Light: ${LIGHT_LABEL[c]}"><i></i><i></i><i></i></span>`;
+}
+function setLight(id, color) {
+  lightState.set(id, color);
+  for (const el of document.querySelectorAll(`.sig[data-for="${CSS.escape(id)}"]`)) {
+    el.dataset.light = color;
+    el.setAttribute('aria-label', `Light: ${LIGHT_LABEL[color]}`);
+  }
+  if (state.open?.id === id) $('#vlcolor').textContent = LIGHT_WORD[color];
+  pins.get(id)?.setStyle({fillColor: SIG[color] || '#3b3830'});
+}
+// Counts lamp-coloured pixels in the light's box; the clear winner is the colour, else 'unknown'.
+// (A pixel can count as both red and amber; the winner needs at least 2 pixels and twice the runner-up.)
+function classifyBox(px) {
+  let red = 0, amber = 0, green = 0;
+  for (let i = 0; i < px.length; i += 4) {
+    const r = px[i], g = px[i + 1], b = px[i + 2];
+    if (r >= 140 && r >= 1.7 * g && r >= 1.5 * b) red++;
+    if (r >= 170 && g >= 0.45 * r && g <= 0.85 * r && b <= 0.45 * r) amber++;
+    if (g >= 110 && g >= 1.4 * r && b <= 1.4 * g) green++;
+  }
+  const [[best, n1], [, n2]] = [['red', red], ['yellow', amber], ['green', green]].sort((a, b) => b[1] - a[1]);
+  return n1 >= 2 && n1 >= 2 * n2 ? best : 'unknown';
+}
+const lightCanvas = document.createElement('canvas');
+const lightCtx = lightCanvas.getContext('2d', {willReadFrequently: true});
+// The camera's latest picture through the relay, read; any trouble (relay down, over its limit, slow, not a picture) reads 'unknown'.
+async function readLight(id) {
+  const light = LIGHTS.get(id), relay = relayBase();
+  if (!light || !relay) return 'unknown';
+  const stop = new AbortController();
+  const timeout = setTimeout(() => stop.abort(), 5000);
+  try {
+    const r = await fetch(`${relay}/${encodeURIComponent(id)}?t=${Date.now()}`, {cache: 'no-store', signal: stop.signal});
+    if (!r.ok || !(r.headers.get('content-type') || '').startsWith('image/')) return 'unknown';
+    const pic = await createImageBitmap(await r.blob());
+    const sx = pic.width / 352, sy = pic.height / 240, [x, y, w, h] = light.box; // some cameras send 320x240
+    const x0 = Math.floor(x * sx), y0 = Math.floor(y * sy);
+    lightCanvas.width = pic.width;
+    lightCanvas.height = pic.height;
+    lightCtx.drawImage(pic, 0, 0);
+    pic.close();
+    return classifyBox(lightCtx.getImageData(x0, y0, Math.ceil((x + w) * sx) - x0, Math.ceil((y + h) * sy) - y0).data);
+  } catch {
+    return 'unknown';
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+// One reading per camera at a time; the result repaints every square for that camera.
+function lightRead(id) {
+  if (inflight.has(id)) return;
+  inflight.add(id);
+  lightAt.set(id, Date.now());
+  readLight(id).then(color => { inflight.delete(id); setLight(id, color); });
+}
+const lightDue = id => Date.now() - (lightAt.get(id) || 0) >= lightEvery() - 500;
+// Nothing is read while the tab is hidden, Refresh is Paused or the viewer is open (it reads its own camera).
+const lightIdle = () => document.hidden || !lightsOn() || !state.rate || state.open;
+// Light tiles on screen whose reading is due.
+function tileLights(tiles) {
+  if (lightIdle() || state.view !== 'grid') return;
+  for (const t of tiles) {
+    const id = t.dataset.id;
+    if (LIGHTS.has(id) && t.isConnected && lightDue(id)) lightRead(id);
+  }
+}
+// Light pins inside the part of the map on screen whose reading is due.
+function pinLights() {
+  if (lightIdle() || state.view !== 'map' || !map) return;
+  const view = map.getBounds();
+  for (const id of pins.keys()) {
+    const c = state.byId.get(id);
+    if (view.contains([c.lat, c.lng]) && lightDue(id)) lightRead(id);
+  }
+}
+function lightTick() { if (state.view === 'map') pinLights(); else tileLights(visible); }
+// The open camera's light, every LIGHT_VIEWER_MS whatever the Refresh setting. A reading that lands after the
+// viewer moved on paints only that camera's squares (setLight matches data-for), never the new camera's line.
+let ltimer = null;
+function viewerLight() {
+  if (document.hidden || !state.open || !LIGHTS.has(state.open.id)) return;
+  lightRead(state.open.id);
+}
+const viewerLit = () => !!state.open && lightsOn() && LIGHTS.has(state.open.id);
+function showViewerLight(c) {
+  clearInterval(ltimer);
+  const lit = viewerLit();
+  for (const el of document.querySelectorAll('#vlight .sig, #vland .sig')) {
+    if (lit) el.dataset.for = c.id; else el.removeAttribute('data-for');
+  }
+  $('#vland .sig').hidden = !lit;
+  $('#vlight').hidden = !lit;
+  if (!lit) return;
+  $('#vldir').textContent = LIGHTS.get(c.id).dir;
+  setLight(c.id, lightState.get(c.id) || 'unknown');
+  viewerLight();
+  ltimer = setInterval(viewerLight, LIGHT_VIEWER_MS);
 }
 
 // ---- viewer ----
@@ -596,6 +747,7 @@ function showReplay(i) {
     rp._img = img;
   }
   rp.hidden = false;
+  $('#vlight').hidden = true; // the live light must not sit beside an old picture
   const ago = `${Math.round((Date.now() - t) / 1000)} s ago`;
   $('#vstatus').textContent = `Replay · ${ago}`;
   $('#vago').textContent = ago;
@@ -605,6 +757,7 @@ function goLive() {
   rp.hidden = true;
   scrub.value = scrub.max;
   $('#vago').textContent = '';
+  $('#vlight').hidden = !viewerLit();
   if (lastCheck) liveStatus();
 }
 scrub.addEventListener('input', () => showReplay(+scrub.value));
@@ -667,6 +820,7 @@ function openViewer(id) {
   stopStream();
   playing = null;
   clearInterval(vtimer);
+  showViewerLight(c);
   const stream = isStream(c);
   dlg.classList.toggle('stream', stream);
   const note = stage.querySelector('.note');
@@ -754,6 +908,7 @@ dlg.addEventListener('close', () => {
   if (dlg.open) return; // the close event arrives a moment late: a camera may already have opened again
   const closed = state.open?.id;
   clearInterval(vtimer);
+  clearInterval(ltimer);
   state.open = null;
   clearStage();
   clearReplay();
@@ -764,6 +919,7 @@ dlg.addEventListener('close', () => {
   if (location.hash === `#cam-${closed}`) history.replaceState(null, '', location.pathname + location.search);
   if (listChanged) { listChanged = false; refresh(); }
   tick();
+  lightTick();
 });
 dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
 dlg.addEventListener('keydown', e => {
@@ -838,6 +994,7 @@ async function showMap() {
     coneRenderer = L.svg({pane: 'cones'});
     cones = L.layerGroup().addTo(map);
     map.on('moveend', drawCones);
+    map.on('moveend', lightTick); // pins that came into view get read
   }
   map.invalidateSize();
   drawMarkers();
@@ -886,13 +1043,19 @@ function drawCones() {
 function drawMarkers() {
   if (!map) return;
   markers.clearLayers();
+  pins.clear();
+  const lit = lightsOn();
   for (const c of state.list) {
-    squareMarker([c.lat, c.lng], isStream(c) ? {radius: 8, weight: 2, color: '#e4dfca', fillColor: '#8a2e1f', fillOpacity: 1}
+    const light = lit && LIGHTS.has(c.id);
+    const pin = squareMarker([c.lat, c.lng], isStream(c) ? {radius: 8, weight: 2, color: '#e4dfca', fillColor: '#8a2e1f', fillOpacity: 1}
+      : light ? {radius: 7, weight: 2, color: '#e4dfca', fillColor: SIG[lightState.get(c.id)] || '#3b3830', fillOpacity: 1}
       : {radius: 6, weight: 1.5, color: '#e4dfca', fillColor: '#3b3830', fillOpacity: 1})
       .bindTooltip(esc(c.name), {direction: 'top', offset: [0, -6]})
       .on('click', () => openViewer(c.id))
       .addTo(markers);
+    if (light) pins.set(c.id, pin);
   }
+  pinLights(); // the first reading of pins now on screen
   if (routeLine) { routeLine.remove(); routeLine = null; }
   if (state.route) {
     routeLine = L.polyline(state.route.coords, {renderer: routeRenderer ||= L.svg(), className: 'route-line', color: '#8a2e1f', weight: 5, opacity: .9, interactive: false}).addTo(map);
@@ -1105,7 +1268,7 @@ $('#savedRoutes').addEventListener('click', e => {
     renderSavedRoutes();
   }
 });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); if (state.open) viewerFrame(); if (tourTimer) keepAwake(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); lightTick(); if (state.open) viewerFrame(); if (tourTimer) keepAwake(); } });
 // ---- share: links to a camera (#cam-<id>), a list (#saved=<id,…>) or a route (#route=<lat>,<lng>,<id>) ----
 function share(hash, title) {
   const url = location.href.split('#')[0] + hash;
@@ -1146,6 +1309,7 @@ addEventListener('hashchange', openFromHash);
   $('#size').value = state.size;
   document.body.dataset.size = state.size;
   await loadCameras();
+  loadLights();
   // open on Saved when any starred camera still exists, otherwise on everything
   state.filter = [...state.fav].some(id => state.byId.has(id)) ? 'fav' : 'all';
   setView(state.view);
