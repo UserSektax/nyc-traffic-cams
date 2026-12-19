@@ -73,6 +73,9 @@ a.tool{color:var(--ink);text-decoration:none}
 
 .bullet{flex:none;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:0;background:var(--ink);color:var(--bg);font-weight:700;font-size:11px;letter-spacing:.02em}
 .bullet.red{background:var(--red)}
+.xhead{grid-column:1/-1;margin:14px 0 0;padding-bottom:4px;border-bottom:1px solid var(--line);font-size:15px;font-weight:600;letter-spacing:.1em;text-transform:uppercase}
+.xhead small{color:var(--mute);font-weight:400;letter-spacing:0}
+.xhead:first-child{margin-top:0}
 .star-ico{color:var(--ink);font-size:18px;line-height:1}
 
 #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(var(--tile),100%),1fr));gap:12px;padding:16px calc(16px + var(--sr)) 16px calc(16px + var(--sl))}
@@ -318,6 +321,7 @@ dialog.stream #vyt{display:inline}
 <script src="directions.js"></script>
 <script src="lights.js"></script>
 <script src="down.js"></script>
+<script src="crossings.js"></script>
 <script>
 {
 const BOROUGHS = {Manhattan: 'M', Brooklyn: 'BK', Queens: 'Q', Bronx: 'BX', 'Staten Island': 'SI'}; // badge letters
@@ -343,6 +347,15 @@ const DOWN = (() => {
 })();
 const DOWN_WHY = {frozen: 'its picture hasn’t changed', 'no picture': 'it sends no picture', garbled: 'its picture is garbled'};
 const isDown = c => DOWN.has(c?.id);
+// ---- the Crossings board: bridge and tunnel cameras (crossings.js), grouped under a heading per crossing ----
+const CROSSINGS = Array.isArray(window.NYC_CROSSINGS) ? window.NYC_CROSSINGS : [];
+const CROSS = new Map(); // camera id -> index of its crossing (the first one its name matches)
+function loadCrossings() {
+  CROSSINGS.forEach((x, i) => {
+    let re; try { re = new RegExp(x.match, 'i'); } catch { return; }
+    for (const c of state.cams) if (!isStream(c) && !CROSS.has(c.id) && re.test(c.name)) CROSS.set(c.id, i);
+  });
+}
 const downAt = () => new Date(window.NYC_DOWN.checked).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
 
 // ---- saved settings (one browser only) ----
@@ -412,11 +425,16 @@ function compute() {
   const q = words(state.q);
   const f = state.filter;
   const list = state.cams.filter(c =>
-    (f === 'all' || (f === 'fav' ? state.fav.has(c.id) : f === 'streams' ? isStream(c) : f === 'lights' ? LIGHTS.has(c.id) : c.area === f && !isStream(c))) &&
+    (f === 'all' || (f === 'fav' ? state.fav.has(c.id) : f === 'streams' ? isStream(c) : f === 'lights' ? LIGHTS.has(c.id)
+      : f === 'crossings' ? CROSS.has(c.id) : c.area === f && !isStream(c))) &&
     q.every(w => c.key.split(' ').some(k => k.startsWith(w))));
   for (const c of state.cams) c.dist = state.here ? miles(state.here, c) : null;
   if (state.route) { state.list = state.route.cams; return; } // a route shows its own cameras, in driving order
   if (state.shared) { state.list = state.shared.map(id => state.byId.get(id)).filter(Boolean); return; }
+  if (f === 'crossings') { // crossing by crossing, broken cameras last within each
+    state.list = list.sort((a, b) => CROSS.get(a.id) - CROSS.get(b.id) || isDown(a) - isDown(b) || (state.here ? a.dist - b.dist : 0));
+    return;
+  }
   if (state.here) list.sort((a, b) => a.dist - b.dist);
   state.list = [...list.filter(c => !isDown(c)), ...list.filter(isDown)]; // broken cameras last
 }
@@ -446,6 +464,7 @@ function renderChips() {
     ...Object.entries(BOROUGHS).map(([name, abbr]) =>
       [name, `<span class="bullet">${abbr}</span><span>${esc(name)}</span> <small>${counts[name] || 0}</small>`, '']),
     ...(lightsOn() ? [['lights', `<span class="sig" data-light="all" aria-hidden="true"><i></i><i></i><i></i></span><span>Lights</span> <small>${LIGHTS.size}</small>`, '']] : []),
+    ...(CROSS.size ? [['crossings', `<span class="bullet">⇄</span><span>Crossings</span> <small>${CROSS.size}</small>`, '']] : []),
     ['streams', `<span class="bullet red">▶</span><span>Streams</span> <small>${streams}</small>`, ''],
   ];
   $('#chips').innerHTML = chips.map(([id, html, cls]) =>
@@ -460,6 +479,7 @@ function renderFilterLine() {
   if (BOROUGHS[state.filter]) parts.push(state.filter);
   if (state.filter === 'streams') parts.push('Streams');
   if (state.filter === 'lights') parts.push('Lights');
+  if (state.filter === 'crossings') parts.push('Crossings');
   if (state.q.trim()) parts.push(`“${state.q.trim()}”`);
   if (state.here) parts.push('nearest first');
   $('#filterline').hidden = !parts.length || !!state.route || !!state.shared;
@@ -543,12 +563,19 @@ function renderGrid() {
   watcher.disconnect();
   visible.clear();
   const grid = $('#grid');
-  grid.innerHTML = state.list.map(tileHtml).join('');
+  const board = state.filter === 'crossings' && !state.route && !state.shared, n = new Map();
+  if (board) for (const c of state.list) n.set(CROSS.get(c.id), (n.get(CROSS.get(c.id)) || 0) + 1);
+  grid.innerHTML = state.list.map((c, i) => {
+    const x = board && CROSS.get(c.id);
+    const head = board && (i === 0 || CROSS.get(state.list[i - 1].id) !== x)
+      ? `<h3 class="xhead">${esc(CROSSINGS[x].name)} <small>${n.get(x)}</small></h3>` : '';
+    return head + tileHtml(c);
+  }).join('');
   $('#empty').hidden = state.list.length > 0;
   $('#empty').textContent = state.filter === 'fav' && !state.q.trim()
     ? 'No saved cameras yet. Tap ★ on any camera to save it.'
     : 'No cameras match. Try another street, or tap Clear.';
-  for (const tile of grid.children) watcher.observe(tile);
+  for (const tile of grid.querySelectorAll('.tile')) watcher.observe(tile);
 }
 
 let timer = null;
@@ -1333,6 +1360,7 @@ addEventListener('hashchange', openFromHash);
   document.body.dataset.size = state.size;
   await loadCameras();
   loadLights();
+  loadCrossings();
   // open on Saved when any starred camera still exists, otherwise on everything
   state.filter = [...state.fav].some(id => state.byId.has(id)) ? 'fav' : 'all';
   setView(state.view);

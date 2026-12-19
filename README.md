@@ -26,6 +26,7 @@ In the big viewer, swipe the picture left or right to change cameras. Turn the p
   - It's read from a picture about 2 seconds old, so it can be a moment behind. Gray means it can't tell right now: glare, rain, a yellow that looks orange, or an operator turned the camera. It's for looking, never for driving: always go by the real light. There are no sounds, alerts or countdowns.
   - Readings stop when Refresh is Paused or the app isn't on screen, and the viewer hides the line while you replay.
   - NYC doesn't publish its signal colours, so the picture is the only source. A web page can't read NYC DOT's pictures directly, so readings go through a tiny free relay (see [`relay/`](relay/README.md)). Without a relay address in `lights.js`, the feature is off and nothing else changes. Like the streams, lights only work from the hosted site or `server.py`, not from a double-clicked `index.html` (the relay only answers those addresses).
+- **Crossings**: every bridge and tunnel camera on one board, under a heading per crossing (Brooklyn, Manhattan, Williamsburg and Queensboro bridges, the tunnels, the GWB, the Verrazzano and more). Find it under **Crossings** in Search. The tour and the viewer's arrows go through it crossing by crossing.
 - **Broken cameras**: every 3 hours a job checks every camera's picture. One that's frozen (the same picture a minute apart, which is also how NYC's "Camera error" screens look), sends no picture, or sends a garbled one gets a **DOWN** tag, moves to the end of the list, and the tour skips it. The viewer says what's wrong. A camera aimed at the pavement still counts as working. If the check stops for more than 36 hours, the app ignores its old list.
 - **Search** (top bar): find a street ("broadway 42", "york avenue east 60th"), filter by borough, or sort **Nearest first**. A line under the bar says what's narrowing the list, with **Clear**.
 - **Saved**: star cameras to keep them under **Saved**. The app opens there whenever you have some. Saved cameras stay in that browser only: on iPhone, Safari and the home-screen app keep separate lists.
@@ -56,6 +57,7 @@ Then open http://localhost:8000. The server fetches the current camera list from
 | `index.html` | The whole app: page, styles and script. No build step. |
 | `cameras.js` | Saved copy of NYC DOT's camera list (id, name, borough, coordinates). |
 | `directions.js` | Which way each camera faces (degrees from north), for the map's cones. Cameras the weekly job adds get no cone until they're added here. |
+| `crossings.js` | The Crossings board: each crossing's name and the camera-name pattern that finds its cameras. |
 | `down.js` | Cameras whose picture looked broken at the last check, and when that was. Written by `server.py --down`. |
 | `lights.js` | The cameras that see a traffic light: where the light is in the picture, which traffic it controls, and the relay address. |
 | `relay/` | The relay that lets the app read camera pictures (a Cloudflare Worker), with setup steps. |
@@ -95,6 +97,7 @@ node tests/lights-data.test.js                       # lights.js: light position
 node --test relay/*.test.mjs                         # the relay Worker (no Cloudflare account needed)
 node tests/down.test.js "file://$PWD/index.html"     # broken cameras: DOWN tag, listed last, tour skips them
 node tests/waze.test.js "file://$PWD/index.html"     # the viewer's Waze link
+node tests/crossings.test.js "file://$PWD/index.html" # the Crossings board
 python3 -m unittest -q tests/update_test.py           # refreshing cameras.js safely
 python3 -m unittest -q tests/down_test.py             # the broken-camera check's rules
 ```
