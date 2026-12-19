@@ -104,6 +104,14 @@ run(async () => {
   await page.waitForFunction(() => window.__notes.some(n => /Water main/.test(n.title)));
   check(true, 'a new alert on the route sends a notification');
 
+  // ---- scanner ----
+  await page.click('#lyScanner');
+  const feeds = await page.$$eval('#dzscanner a', as => as.map(a => [a.href, a.target]));
+  check(feeds.length === 5 && feeds.every(([h, t]) => /^https:\/\/(www\.broadcastify\.com|openmhz\.com)\//.test(h) && t === '_blank'), `Scanner lists live radio feeds that open on their own sites (${feeds.length})`);
+  check(await page.getAttribute('#lyScanner', 'aria-expanded') === 'true', 'and says it’s open');
+  await page.click('#lyScanner');
+  check(await page.isHidden('#dzscanner'), 'tapping again closes it');
+
   // ---- 311 and work zones ----
   await page.click('#ly311');
   await page.waitForFunction(() => document.querySelector('#ly311').getAttribute('aria-pressed') === 'true');

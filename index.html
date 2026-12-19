@@ -289,7 +289,15 @@ dialog.stream #vyt{display:inline}
 #map .aoehalo.fresh{animation:aoe 1.6s ease-in-out infinite}
 @media (max-width:600px){
   #map .leaflet-bottom.leaflet-left{bottom:34px}
-  #map #dzbar,#map #dzreplay{font-size:13px;padding:4px 6px}
+  #map #dzscanner{padding:8px 10px;background:var(--field);border:1px solid var(--ink);color:var(--ink);font-size:14px}
+#map #dzscanner[hidden]{display:none}
+#map #dzscanner ul{margin:4px 0;padding:0;list-style:none}
+#map #dzscanner li{padding:3px 0}
+#map #dzscanner a{color:var(--ink);font-weight:600}
+#map #dzscanner small{color:var(--mute)}
+#map .dzshead{margin:0;font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:12px}
+#map .dzsnote{margin:4px 0 0;color:var(--mute);font-size:12px}
+#map #dzbar,#map #dzreplay{font-size:13px;padding:4px 6px}
   #map #dzbar .ln{min-width:16px;height:16px;font-size:11px}
 }
 #map .dzbottom{display:flex;flex-direction:column;gap:4px;max-width:min(560px,calc(100vw - 24px))}
