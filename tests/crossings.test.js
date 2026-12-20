@@ -36,7 +36,7 @@ run(async () => {
   check(await page.textContent('[data-filter=crossings] small') === String(total), `a Crossings chip counts the bridge and tunnel cameras (${total})`);
   await page.click('[data-filter=crossings]');
   await page.waitForSelector('#grid .xhead');
-  const shown = await page.$$eval('#grid > *', els => els.map(e => e.classList.contains('xhead') ? { head: e.textContent } : { id: e.dataset.id }));
+  const shown = await page.$$eval('#grid .xhead, #grid .tile', els => els.map(e => e.classList.contains('xhead') ? { head: e.textContent } : { id: e.dataset.id }));
   const expect = groups.flatMap(g => [{ head: `${g.name} ${g.ids.length}` }, ...g.ids.map(id => ({ id }))]);
   // A broken camera (down.js) moves to the end of its crossing, so compare each crossing's set of cameras in turn.
   const sections = list => { const out = []; for (const x of list) x.head ? out.push({ head: x.head, ids: [] }) : out[out.length - 1].ids.push(x.id); return out; };

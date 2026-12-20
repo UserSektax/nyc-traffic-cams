@@ -78,13 +78,17 @@ a.tool{color:var(--ink);text-decoration:none}
 #map #lyNote{max-width:230px;margin:0;padding:4px 8px;text-align:left;background:var(--field);border:1px solid var(--line);color:var(--ink);font-size:12px;line-height:1.35}
 .xhead{grid-column:1/-1;margin:14px 0 0;padding-bottom:4px;border-bottom:1px solid var(--line);font-size:15px;font-weight:600;letter-spacing:.1em;text-transform:uppercase}
 .xhead small{color:var(--mute);font-weight:400;letter-spacing:0}
-.xhead:first-child{margin-top:0}
+#grid > .chunk:first-child > .xhead:first-child{margin-top:0}
 .star-ico{color:var(--ink);font-size:18px;line-height:1}
 
-#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(var(--tile),100%),1fr));gap:12px;padding:16px calc(16px + var(--sr)) 16px calc(16px + var(--sl))}
+#grid{--gap:12px;padding:16px calc(16px + var(--sr)) 16px calc(16px + var(--sl))}
+/* the wall comes in chunks of a few rows, each its own grid with the same columns; a chunk off screen is skipped
+   entirely (no layout, paint or hit-testing of its tiles), so a new picture or a scroll only touches the chunks in view */
+#grid > .chunk{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(var(--tile),100%),1fr));gap:var(--gap);content-visibility:auto;contain-intrinsic-block-size:auto var(--chunk-h,1500px)}
+#grid > .chunk + .chunk{margin-top:var(--gap)}
 .tile{position:relative;padding:5px 5px 0;border:1px solid var(--line);background:var(--panel)}
 .tile::after,.board::after{content:"";position:absolute;inset:-1px;pointer-events:none;background:linear-gradient(var(--ink),var(--ink)) top left/10px 2px no-repeat,linear-gradient(var(--ink),var(--ink)) top left/2px 10px no-repeat,linear-gradient(var(--ink),var(--ink)) top right/10px 2px no-repeat,linear-gradient(var(--ink),var(--ink)) top right/2px 10px no-repeat,linear-gradient(var(--ink),var(--ink)) bottom left/10px 2px no-repeat,linear-gradient(var(--ink),var(--ink)) bottom left/2px 10px no-repeat,linear-gradient(var(--ink),var(--ink)) bottom right/10px 2px no-repeat,linear-gradient(var(--ink),var(--ink)) bottom right/2px 10px no-repeat}
-.shot{position:relative;display:block;width:100%;aspect-ratio:22/15;padding:0;border:0;background:var(--field) repeating-linear-gradient(135deg,var(--grid) 0 10px,transparent 10px 20px)}
+.shot{position:relative;display:block;width:100%;aspect-ratio:22/15;contain:strict;padding:0;border:0;background:var(--field) repeating-linear-gradient(135deg,var(--grid) 0 10px,transparent 10px 20px)}
 .shot img{display:block;width:100%;height:100%;object-fit:cover}
 .note{position:absolute;inset:8px auto auto 8px;padding:2px 8px;background:var(--ink);color:var(--bg);font-size:12px;letter-spacing:.08em;text-transform:uppercase}
 .shot.ok .note{display:none}
@@ -221,9 +225,11 @@ dialog::backdrop{background:rgb(59 56 48/.7)}
 #vstar[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 #vstage{position:relative;aspect-ratio:22/15;max-height:calc(100dvh - 140px);margin:0 auto;background:#000}
 /* the scan line: once across the photo when a camera opens; never over a stream, never with reduced motion */
-#vstage::after{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:var(--bg);box-shadow:0 0 14px 3px rgb(216 210 187/.55);opacity:0;pointer-events:none}
+/* a full-height layer with the line along its top edge, slid down with transform so it never re-lays out or repaints the photo */
+#vstage{overflow:clip}
+#vstage::after{content:"";position:absolute;inset:0;background:linear-gradient(var(--bg) 0 2px,rgb(216 210 187/.45) 2px,transparent 16px);opacity:0;pointer-events:none;transform:translateY(-100%)}
 #vstage.scan::after{animation:scan .7s ease-out}
-@keyframes scan{from{top:0;opacity:.9}to{top:calc(100% - 2px);opacity:0}}
+@keyframes scan{from{transform:translateY(0);opacity:.9}to{transform:translateY(100%);opacity:0}}
 dialog.stream #vstage::after{display:none}
 #vstage img{display:block;width:100%;height:100%;object-fit:contain;background:#000}
 #vstage .note{inset:12px auto auto 12px;font-size:14px}
@@ -276,7 +282,7 @@ dialog.stream #vyt{display:inline}
   .cols section{display:grid;grid-template-rows:auto 1fr}
   .cols{grid-template-rows:auto 1fr}
   #subway .cols h3{font-size:11px;letter-spacing:.04em}
-  #grid{padding:4px calc(4px + var(--sr)) calc(4px + var(--sb)) calc(4px + var(--sl));gap:6px}
+  #grid{padding:4px calc(4px + var(--sr)) calc(4px + var(--sb)) calc(4px + var(--sl));--gap:6px}
   .tile{padding:4px 4px 0}
   dialog{border-radius:0;width:100vw}
 }
@@ -657,7 +663,9 @@ function frame(holder, id, done) {
     }
     done(ok);
   };
-  img.onload = () => finish(true);
+  img.decoding = 'async';
+  // decode off the main thread before the swap, so putting the picture up never stalls a frame
+  img.onload = () => (img.decode ? img.decode().catch(() => {}) : Promise.resolve()).then(() => finish(true));
   img.onerror = () => finish(false);
   img.src = pictureUrl(id);
 }
@@ -672,16 +680,23 @@ const tileEvery = tile => !state.rate ? 0 : tile.hasAttribute('data-stream') ? P
 
 // ---- grid ----
 const visible = new Set();
-const watcher = new IntersectionObserver(entries => {
-  for (const e of entries) {
-    const tile = e.target;
-    if (!e.isIntersecting) { visible.delete(tile); continue; }
-    visible.add(tile);
-    tileLights([tile]);
-    const age = Date.now() - (tile._t || 0);
-    if (!tile._t || (tileEvery(tile) && age > tileEvery(tile))) refreshTile(tile);
+function seen(tile, on) {
+  if (!on) { visible.delete(tile); return; }
+  visible.add(tile);
+  tileLights([tile]);
+  const age = Date.now() - (tile._t || 0);
+  if (!tile._t || (tileEvery(tile) && age > tileEvery(tile))) refreshTile(tile);
+}
+// Which tiles are near the screen: an IntersectionObserver. Where the browser says when a chunk starts or stops being
+// drawn, only the tiles of drawn chunks are watched (a few dozen instead of ~1,000 each frame).
+const watcher = new IntersectionObserver(entries => { for (const e of entries) seen(e.target, e.isIntersecting); }, {rootMargin: '300px 0px'});
+const byChunk = 'ContentVisibilityAutoStateChangeEvent' in window;
+if (byChunk) $('#grid').addEventListener('contentvisibilityautostatechange', e => {
+  if (!e.target.classList.contains('chunk')) return;
+  for (const tile of e.target.querySelectorAll('.tile')) {
+    if (e.skipped) { watcher.unobserve(tile); seen(tile, false); } else watcher.observe(tile);
   }
-}, {rootMargin: '300px 0px'});
+});
 
 function refreshTile(tile) {
   const shot = tile.querySelector('.shot');
@@ -702,24 +717,92 @@ function tileHtml(c) {
 </article>`;
 }
 
+// Tiles are kept between renders (by camera id), so filtering, searching or sorting moves the same elements
+// around instead of rebuilding ~1,000 of them: no parsing, and every picture already loaded stays up.
+// A tile whose markup changed (saved, distance, light, down) is rebuilt, keeping its picture.
+const tileCache = new Map(); // camera id -> {html, el}
+function tileEls(list) {
+  const out = new Array(list.length), miss = [];
+  list.forEach((c, i) => {
+    const html = tileHtml(c), hit = tileCache.get(c.id);
+    if (hit && hit.html === html) out[i] = hit.el; else miss.push([i, c, html, hit]);
+  });
+  if (miss.length) {
+    const t = document.createElement('template');
+    t.innerHTML = miss.map(m => m[2]).join('');
+    const made = [...t.content.children];
+    miss.forEach(([i, c, html, hit], k) => {
+      const el = made[k], pic = hit?.el.querySelector('.shot > img');
+      if (pic) {
+        const shot = el.querySelector('.shot');
+        shot.prepend(pic);
+        shot.className = hit.el.querySelector('.shot').className;
+        el._t = hit.el._t;
+      }
+      tileCache.set(c.id, {html, el});
+      out[i] = el;
+    });
+  }
+  if (tileCache.size > 1200) { const keep = new Set(list.map(c => c.id)); for (const id of tileCache.keys()) if (!keep.has(id)) tileCache.delete(id); }
+  return out;
+}
 function renderGrid() {
   watcher.disconnect();
   visible.clear();
   const grid = $('#grid');
   const board = state.filter === 'crossings' && !state.route && !state.shared, n = new Map();
   if (board) for (const c of state.list) n.set(CROSS.get(c.id), (n.get(CROSS.get(c.id)) || 0) + 1);
-  grid.innerHTML = state.list.map((c, i) => {
+  const els = tileEls(state.list), chunks = [], cols = gridCols = gridColumns();
+  let chunk = null, count = 0, col = 0;
+  const start = () => { chunk = document.createElement('div'); chunk.className = 'chunk'; chunks.push(chunk); count = col = 0; };
+  state.list.forEach((c, i) => {
     const x = board && CROSS.get(c.id);
-    const head = board && (i === 0 || CROSS.get(state.list[i - 1].id) !== x)
-      ? `<h3 class="xhead">${esc(CROSSINGS[x].name)} <small>${n.get(x)}</small></h3>` : '';
-    return head + tileHtml(c);
-  }).join('');
+    if (board && (i === 0 || CROSS.get(state.list[i - 1].id) !== x)) { // each crossing starts a chunk, under its heading
+      if (!chunk || count) start();
+      const h = document.createElement('h3');
+      h.className = 'xhead';
+      h.innerHTML = `${esc(CROSSINGS[x].name)} <small>${n.get(x)}</small>`;
+      chunk.append(h);
+      col = 0;
+    }
+    if (!chunk || (col === 0 && count >= cols * CHUNK_ROWS)) start(); // cut only between full rows
+    chunk.append(els[i]);
+    count++;
+    col = (col + 1) % cols;
+  });
+  grid.replaceChildren(...chunks);
+  sizeTiles();
   $('#empty').hidden = state.list.length > 0;
   $('#empty').textContent = state.filter === 'fav' && !state.q.trim()
     ? 'No saved cameras yet. Tap ★ on any camera to save it.'
     : 'No cameras match. Try another street, or tap Clear.';
-  for (const tile of grid.querySelectorAll('.tile')) watcher.observe(tile);
+  if (!byChunk) for (const tile of grid.querySelectorAll('.tile')) watcher.observe(tile);
 }
+
+// How many columns the wall has: what repeat(auto-fill, minmax(min(--tile, 100%), 1fr)) works out to.
+const CHUNK_ROWS = 6;
+let gridCols = 0, tileH = 0;
+function gridColumns() {
+  const grid = $('#grid'), cs = getComputedStyle(grid);
+  const w = grid.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), gap = parseFloat(cs.getPropertyValue('--gap')) || 0;
+  const tile = Math.min(parseFloat(getComputedStyle(document.body).getPropertyValue('--tile')) || 260, w);
+  return Math.max(1, Math.floor((w + gap) / (tile + gap)));
+}
+// A chunk off screen stands in at its measured height until it scrolls near, so the scroll bar stays honest.
+function sizeTiles() {
+  const grid = $('#grid'), t = grid.querySelector('.tile');
+  const h = t && Math.round(t.getBoundingClientRect().height);
+  if (h && h !== tileH) {
+    tileH = h;
+    const gap = parseFloat(getComputedStyle(grid).getPropertyValue('--gap')) || 0;
+    grid.style.setProperty('--chunk-h', CHUNK_ROWS * (h + gap) - gap + 'px');
+  }
+}
+// The window or tile size changed: re-measure, and re-cut the chunks if the number of columns changed.
+new ResizeObserver(() => {
+  if (state.view !== 'grid' || $('#grid').hidden) return;
+  if (gridColumns() !== gridCols) renderGrid(); else sizeTiles();
+}).observe($('#grid'));
 
 let timer = null;
 function schedule() {
@@ -1182,7 +1265,7 @@ async function showMap() {
     $('#map').textContent = '';
     map = L.map('map', {preferCanvas: true, renderer: L.canvas({tolerance: TAP_SLACK})}).setView([40.7128, -73.94], 11);
     const esri = name => `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${name}/MapServer/tile/{z}/{y}/{x}`;
-    const tiles = {maxZoom: 18, maxNativeZoom: 16};
+    const tiles = {maxZoom: 18, maxNativeZoom: 16, keepBuffer: 4, updateWhenZooming: false}; // keep more tiles around the edges for panning; load new ones once a zoom settles, not mid-animation
     L.tileLayer(esri('World_Light_Gray_Base'), {...tiles, attribution: 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors'}).addTo(map);
     L.tileLayer(esri('World_Light_Gray_Reference'), tiles).addTo(map); // street names
     markers = L.layerGroup().addTo(map);
@@ -1565,7 +1648,7 @@ $('#q').addEventListener('input', e => {
   typing = setTimeout(() => { dropRoute(); state.shared = null; state.q = e.target.value; refresh(); }, 150);
 });
 $('#rate').addEventListener('change', e => { state.rate = +e.target.value; save(); schedule(); });
-$('#size').addEventListener('change', e => { state.size = e.target.value; document.body.dataset.size = state.size; save(); });
+$('#size').addEventListener('change', e => { state.size = e.target.value; document.body.dataset.size = state.size; save(); if (state.view === 'grid') renderGrid(); });
 $('#viewBtn').addEventListener('click', () => setView(state.view === 'map' ? 'grid' : 'map'));
 $('#grid').addEventListener('click', e => {
   const b = e.target.closest('[data-act]');
