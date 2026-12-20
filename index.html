@@ -1415,14 +1415,20 @@ function cone(c, bearing) {
   }
   return L.polygon(pts, {renderer: coneRenderer, className: 'cone', interactive: false, color: '#3b3830', weight: 1, opacity: .5, fillColor: '#3b3830', fillOpacity: .16});
 }
+// Cones already drawn stay; only ones that came into view are added and ones that left are taken off.
+const coneOf = new Map(); // camera id -> its cone
 function drawCones() {
   if (!cones) return;
-  cones.clearLayers();
-  if (map.getZoom() < CONE_ZOOM) return;
-  const view = map.getBounds().pad(.2);
-  for (const c of onMap()) {
-    const b = FACING[c.id];
-    if (b !== undefined && view.contains([c.lat, c.lng])) cone(c, b).addTo(cones).getElement()?.setAttribute('data-cam', c.id);
+  const want = new Map();
+  if (map.getZoom() >= CONE_ZOOM) {
+    const view = map.getBounds().pad(.2);
+    for (const c of onMap()) if (FACING[c.id] !== undefined && view.contains([c.lat, c.lng])) want.set(c.id, c);
+  }
+  for (const [id, layer] of coneOf) if (!want.has(id)) { cones.removeLayer(layer); coneOf.delete(id); }
+  for (const c of want.values()) if (!coneOf.has(c.id)) {
+    const layer = cone(c, FACING[c.id]).addTo(cones);
+    layer.getElement()?.setAttribute('data-cam', c.id);
+    coneOf.set(c.id, layer);
   }
 }
 // A broken camera's pin: an outlined square with a dashed edge and no fill, so it reads as "not working" at a glance.
@@ -1430,19 +1436,25 @@ const DOWN_PIN = {radius: 6, weight: 2, color: '#8a2e1f', dashArray: '3 2', fill
 // Phones: a pin answers a tap up to 12 px outside its edge, and from street level every pin in view wears its name
 // as a label you can tap, so there's no need to hit the little square.
 const TAP_SLACK = matchMedia('(pointer: coarse)').matches ? 12 : 3, LABEL_ZOOM = 17;
+// Labels already up stay put across a move; only cameras that came into view get one, and ones that left lose theirs.
 let labels = null, onScreen = [];
+const labelOf = new Map(); // camera id -> its label
 function labelPins() {
   if (!labels) labels = L.layerGroup().addTo(map);
-  labels.clearLayers();
-  if (map.getZoom() < LABEL_ZOOM) return;
-  const view = map.getBounds().pad(.1);
-  for (const c of onScreen) {
-    if (!view.contains([c.lat, c.lng])) continue;
+  const want = new Map();
+  if (map.getZoom() >= LABEL_ZOOM) {
+    const view = map.getBounds().pad(.1);
+    for (const c of onScreen) if (view.contains([c.lat, c.lng])) want.set(c.id, c);
+  }
+  for (const [id, t] of labelOf) if (!want.has(id)) { labels.removeLayer(t); labelOf.delete(id); }
+  for (const [id, c] of want) {
+    if (labelOf.has(id)) continue;
     const t = L.tooltip({permanent: true, direction: 'top', offset: [0, -6], interactive: true, className: 'pinlabel'})
       .setLatLng([c.lat, c.lng]).setContent(esc(c.name)).addTo(labels);
     const el = t.getElement();
     el.dataset.cam = c.id;
     L.DomEvent.on(el, 'click', e => { L.DomEvent.stop(e); openViewer(c.id); });
+    labelOf.set(id, t);
   }
 }
 const onMap = () => state.layers.hideDown ? state.list.filter(c => !isDown(c)) : state.list;
@@ -1452,6 +1464,8 @@ function drawMarkers() {
   markers.clearLayers();
   pins.clear();
   onScreen = [...onMap()];
+  labels?.clearLayers(); labelOf.clear(); // the list may have changed: label and cone it afresh
+  cones?.clearLayers(); coneOf.clear();
   labelPins();
   const lit = lightsOn();
   smallPins = subway.crowded(); // zoomed out with the subway on: small camera pins, so the trains stand out

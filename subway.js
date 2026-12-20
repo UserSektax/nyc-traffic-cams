@@ -18,7 +18,16 @@ const LABEL_ZOOM = 17, TAP_SLACK = matchMedia('(pointer: coarse)').matches ? 10 
 function tapLabel(marker, html, cls, onTap, side = 'right') {
   marker.bindTooltip(html, {permanent: true, direction: side, offset: [side === 'left' ? -10 : 10, 0], interactive: true, className: cls});
   const el = marker.getTooltip().getElement?.();
-  const hook = e => L.DomEvent.on(e, 'click', ev => { L.DomEvent.stop(ev); onTap(); });
+  const hook = e => {
+    L.DomEvent.on(e, 'click', ev => { L.DomEvent.stop(ev); onTap(); });
+    // A gliding train moves its label every frame, and Leaflet measures the label each time it moves it, which makes
+    // the browser lay out the page again for every train on every frame. The text never changes, so the size is
+    // measured once and remembered.
+    if (cls === 'trainlabel' && e.isConnected) {
+      const w = e.offsetWidth, h = e.offsetHeight;
+      Object.defineProperties(e, {offsetWidth: {get: () => w}, offsetHeight: {get: () => h}});
+    }
+  };
   if (el) hook(el); else marker.once('tooltipopen', t => hook(t.tooltip.getElement()));
 }
 
@@ -203,6 +212,7 @@ function paintLineChips() {
 
 // ---- map: lines, stops and moving trains ----
 let map = null, lineLayer = null, stopLayer = null, trainLayer = null, lineSvg = null, stopSvg = null, switchBtn = null;
+let stopArea = null, trainArea = null; // the part of the map that stops and trains are drawn for
 let trains = [], trainsAt = 0, loadedAt = 0, edgesAt = 0, track = null, marks = [], openTrain = false, popup = null;
 const edges = {};
 function attach(m) {
@@ -222,6 +232,15 @@ function attach(m) {
   };
   control.addTo(map);
   map.on('zoomend', () => { if (S.layer) { drawLines(); drawStops(); drawTrains(); far(); } });
+  // Stops and trains are drawn only around the part of the map on screen (half a screen past each edge), so a
+  // street-level view holds a few dozen of them instead of ~470 stops and ~400 trains with a name label each.
+  // A move that leaves that area draws them again for the new place.
+  map.on('moveend', () => {
+    if (!S.layer || map._animatingZoom) return;
+    const view = map.getBounds();
+    if (stopArea && !stopArea.contains(view)) drawStops();
+    if (trainArea && !trainArea.contains(view) && !openTrain) drawTrains();
+  });
   map.on('popupclose', () => { if (openTrain) { openTrain = false; drawTrains(); } });
 }
 const far = () => map.getContainer().classList.toggle('far', map.getZoom() < 13);
@@ -325,10 +344,11 @@ function myLines() {
 }
 function drawStops() {
   stopLayer.clearLayers();
+  stopArea = null;
   if (!stations) return;
-  const z = map.getZoom(), radius = z < 12 ? 2 : z < 14 ? 3 : 5;
+  const z = map.getZoom(), radius = z < 12 ? 2 : z < 14 ? 3 : 5, area = stopArea = map.getBounds().pad(.5);
   for (const s of stations) {
-    if (!s.lines.some(shown)) continue;
+    if (!s.lines.some(shown) || !area.contains([s.lat, s.lng])) continue;
     const mine = isSaved(s.id);
     if (z >= 14) squareMarker([s.lat, s.lng], {renderer: stopSvg, radius: radius + TAP_SLACK, stroke: false, fillOpacity: 0, className: 'subhit'}) // a bigger, invisible square to tap
       .on('click', () => openStop(s)).addTo(stopLayer);
@@ -406,10 +426,12 @@ function heading(t) {
 function drawTrains() {
   trainLayer.clearLayers();
   marks = [];
+  trainArea = null;
   if (!stations) return;
+  const area = trainArea = map.getBounds().pad(.5);
   for (const t of trains) {
     const at = shown(t.r) && place(t);
-    if (!at) continue;
+    if (!at || !area.contains(at)) continue;
     const deg = heading(t), arrow = deg === null ? '' : `<i class="hd" style="transform:rotate(${deg}deg)"></i>`;
     const m = L.marker(at, {pane: 'subtrains', keyboard: false, icon: L.divIcon({className: 'train', html: arrow + badge(t.r), iconSize: [20, 20]})})
       .bindPopup(() => trainText(t), {minWidth: 160}).on('popupopen', () => { openTrain = true; }).addTo(trainLayer);

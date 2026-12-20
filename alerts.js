@@ -91,7 +91,7 @@ function apply() {
   if (on('alerts')) { refresh(); replayBox.hidden = false; }
   else { bubbles.clearLayers(); bar.hidden = true; replayBox.hidden = true; subway.setTrouble([]); $('#dzcount').textContent = ''; note(''); }
   if (on('n311')) loadHeat(); else { heatAsk++; heat.clearLayers(); }
-  if (on('work')) loadWork(); else { workAsk++; work.clearLayers(); }
+  if (on('work')) loadWork(); else { workAsk++; work.clearLayers(); workArea = null; }
   clearInterval(timer);
   if (on('alerts') || on('n311')) timer = setInterval(() => {
     if (state.view !== 'map' && !A.notify) return;
@@ -338,20 +338,24 @@ async function loadHeat() {
 }
 
 // ---------------------------------------------------------------- street work zones (zoomed in only)
-let workTimer = null;
+let workTimer = null, workArea = null, workDay = ''; // workArea: the part of the map the zones on screen were fetched for
 function loadWork() {
   clearTimeout(workTimer);
   workTimer = setTimeout(async () => {
     const ask = ++workAsk;
     if (!on('work')) return;
-    if (map.getZoom() < WORK_ZOOM) { work.clearLayers(); note('Zoom in to see street work zones.'); return; }
-    const b = map.getBounds(), today = new Date().toISOString().slice(0, 10);
+    if (map.getZoom() < WORK_ZOOM) { work.clearLayers(); workArea = null; note('Zoom in to see street work zones.'); return; }
+    // Asked for half a screen past each edge, so small moves are already covered and nothing is fetched or redrawn.
+    const today = new Date().toISOString().slice(0, 10);
+    if (workArea && workDay === today && workArea.contains(map.getBounds())) return;
+    const b = map.getBounds().pad(.5);
     const q = new URLSearchParams({$limit: '1500',
       $where: `within_box(the_geom, ${b.getNorth()}, ${b.getWest()}, ${b.getSouth()}, ${b.getEast()}) AND work_start_date <= '${today}T23:59:59' AND work_end_date >= '${today}T00:00:00'`});
     try {
       const rows = await getJson(`${SOCRATA}i6b5-j7bu.json?${q}`);
       if (ask !== workAsk) return;
       work.clearLayers();
+      workArea = rows.length < 1500 ? b : null; workDay = today; // a full page may have missed some, so it's asked again
       for (const r of Array.isArray(rows) ? rows : []) {
         const lines = (r.the_geom?.coordinates || []).map(l => l.map(([lo, la]) => [la, lo]));
         if (!lines.length) continue;
