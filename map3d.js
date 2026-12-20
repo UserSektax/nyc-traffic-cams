@@ -9,6 +9,8 @@ const LIB = {
 };
 const ESRI = name => `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${name}/MapServer/tile/{z}/{y}/{x}`;
 const BUILDINGS = 'https://tiles.openfreemap.org/planet';
+// Ground height (the Palisades, Fort Tryon, Staten Island's hills) from the free Terrain Tiles on AWS (Mapzen terrarium)
+const TERRAIN = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
 const TAP_PX = matchMedia('(pointer: coarse)').matches ? 14 : 5;
 // Black obsidian buildings: near-black glass, a touch of violet in the tall towers, lit cold from the southwest so
 // their faces show a dark sheen against the pale streets.
@@ -67,15 +69,18 @@ async function open() {
         names: {type: 'raster', tiles: [ESRI('World_Light_Gray_Reference')], tileSize: 256, maxzoom: 16},
         omt: {type: 'vector', url: BUILDINGS, attribution: '<a href="https://openfreemap.org">OpenFreeMap</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'},
         cams: {type: 'geojson', data: camsData()},
+        dem: {type: 'raster-dem', tiles: [TERRAIN], tileSize: 256, maxzoom: 15, encoding: 'terrarium', attribution: 'Terrain: Mapzen, USGS'},
+        shade: {type: 'raster-dem', tiles: [TERRAIN], tileSize: 256, maxzoom: 15, encoding: 'terrarium'},
       }, layers: [
         {id: 'base', type: 'raster', source: 'base'},
+        {id: 'hills', type: 'hillshade', source: 'shade', paint: {'hillshade-exaggeration': .35, 'hillshade-shadow-color': '#3b3830'}},
         {id: 'names', type: 'raster', source: 'names'},
         {id: 'buildings', type: 'fill-extrusion', source: 'omt', 'source-layer': 'building', minzoom: 13, paint: OBSIDIAN},
         {id: 'cams', type: 'circle', source: 'cams', paint: {
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 2, 15, 5, 18, 8],
           'circle-color': ['case', ['==', ['get', 'down'], 1], '#e4dfca', ['==', ['get', 'stream'], 1], '#8a2e1f', '#c9a227'],
           'circle-stroke-color': ['case', ['==', ['get', 'down'], 1], '#8a2e1f', '#1a1814'], 'circle-stroke-width': 1.5}}, // gold pins read on the black towers
-      ]}});
+      ], terrain: {source: 'dem', exaggeration: 1}}});
     gl.addControl(new maplibregl.NavigationControl({visualizePitch: true}), 'top-right');
     gl.on('error', () => {}); // a tile that can't load (no connection, the building tiles down) just stays empty
     gl.on('click', e => {
