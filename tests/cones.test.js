@@ -15,6 +15,8 @@ run(async () => {
   const entries = Object.entries(facing);
   check(entries.length > 500, `directions for most cameras (${entries.length})`);
   check(entries.every(([id, b]) => ids.has(id) && Number.isInteger(b) && b >= 0 && b < 360), 'every direction names a known camera and a whole-degree bearing');
+  const guessed = NYC_DIRECTIONS.guessed || [];
+  check(guessed.length > 0 && guessed.every(id => facing[id] !== undefined), `cameras on one-way streets have guessed directions, marked as such (${guessed.length})`);
 
   // Zoom to a camera with a known direction: the location button flies the map there at street level.
   const cam = NYC_CAMERAS.cameras.find(c => c.name === 'Lexington Ave @ 53 St');
