@@ -50,8 +50,7 @@ function attach(m) {
     const d = L.DomUtil.create('div', 'layers dzlayers');
     d.innerHTML = '<button type="button" id="lyAlerts" class="tool" aria-pressed="false">Alerts <span id="dzcount"></span></button>'
       + '<button type="button" id="ly311" class="tool" aria-pressed="false">311 reports</button>'
-      + '<button type="button" id="lyWork" class="tool" aria-pressed="false">Work zones</button>'
-      + '<button type="button" id="lyScanner" class="tool" aria-expanded="false" aria-controls="dzscanner">Scanner</button><p id="dznote" role="status" hidden></p>';
+      + '<button type="button" id="lyWork" class="tool" aria-pressed="false">Work zones</button><p id="dznote" role="status" hidden></p>';
     L.DomEvent.disableClickPropagation(d);
     L.DomEvent.disableScrollPropagation(d);
     return d;
@@ -65,7 +64,7 @@ function attach(m) {
   // the commute bar and the replay slider sit along the bottom of the map
   const Bottom = L.Control.extend({onAdd() {
     const d = L.DomUtil.create('div', 'dzbottom');
-    d.innerHTML = `<div id="dzscanner" hidden>${scannerList()}</div>` + '<div id="dzbar" hidden></div><div id="dzreplay" hidden><label for="dzscrub">Replay</label>'
+    d.innerHTML = '<div id="dzbar" hidden></div><div id="dzreplay" hidden><label for="dzscrub">Replay</label>'
       + '<input type="range" id="dzscrub" min="0" max="288" step="1" value="288"><span id="dzwhen">Now</span><button type="button" id="dzlive" class="tool" hidden>Live</button></div>';
     L.DomEvent.disableClickPropagation(d);
     L.DomEvent.disableScrollPropagation(d);
@@ -73,11 +72,6 @@ function attach(m) {
   }});
   new Bottom({position: 'bottomleft'}).addTo(map);
   bar = $('#dzbar');
-  $('#lyScanner').addEventListener('click', () => {
-    const open = $('#dzscanner').hidden;
-    $('#dzscanner').hidden = !open;
-    $('#lyScanner').setAttribute('aria-expanded', open);
-  });
   replayBox = $('#dzreplay');
   $('#dzscrub').addEventListener('input', e => scrub(+e.target.value));
   $('#dzlive').addEventListener('click', () => { $('#dzscrub').value = 288; scrub(288); });
@@ -106,22 +100,6 @@ function apply() {
   }, POLL_MS);
 }
 const note = t => { const n = $('#dznote'); if (n) { n.textContent = t; n.hidden = !t; } };
-
-// ---------------------------------------------------------------- scanner: live radio feeds, opened on their own sites
-// Broadcastify retired its embeddable player in 2026 and blocks sites that relay its audio, so these are links that open
-// each feed's own page in a new tab. Most NYPD channels are encrypted now, so fire and EMS are the busiest feeds.
-const SCANNER = [
-  ['FDNY: all boroughs and citywide dispatch', 'https://www.broadcastify.com/listen/feed/47800', 'Broadcastify'],
-  ['NYPD: Bronx and Manhattan Transit', 'https://www.broadcastify.com/listen/feed/1189', 'Broadcastify'],
-  ['Hatzolah EMS dispatch', 'https://openmhz.com/system/hatz', 'OpenMHz, recorded calls'],
-  ['NOAA Weather Radio, New York City', 'https://www.broadcastify.com/listen/feed/25412', 'Broadcastify'],
-  ['Every NYC feed', 'https://www.broadcastify.com/listen/ctid/1827', 'Broadcastify'],
-];
-function scannerList() {
-  return '<p class="dzshead">Live scanner audio <small>opens in a new tab</small></p><ul>'
-    + SCANNER.map(([name, url, src]) => `<li><a href="${url}" target="_blank" rel="noopener">${esc(name)} ↗</a> <small>${esc(src)}</small></li>`).join('')
-    + '</ul><p class="dzsnote">Most NYPD channels are encrypted, so police feeds are often quiet. Fire and EMS dispatch are the busiest.</p>';
-}
 
 // ---------------------------------------------------------------- alerts: load, check the commute, draw
 async function getJson(url, ms = 15000) {
