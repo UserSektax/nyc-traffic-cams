@@ -416,7 +416,23 @@ function drawTrains() {
     if (map.getZoom() >= LABEL_ZOOM) tapLabel(m, `to ${esc(plain(t.to || 'its last stop'))}`, 'trainlabel', () => m.openPopup(), 'left'); // trains to the left, so one at a station doesn't cover its name
     marks.push([m, t]);
   }
+  glide();
 }
+// Trains glide: each frame, a train moves to where it is now, once that's half a pixel or more from where it's drawn
+// (zoomed out that's every few seconds, at street level a smooth crawl). It stops when the map or layer isn't showing.
+let gliding = 0;
+function glideFrame() {
+  gliding = 0;
+  if (document.hidden || state.view !== 'map' || !map || !S.layer || !marks.length) return;
+  if (!map._animatingZoom) for (const [m, t] of marks) {
+    const at = place(t);
+    if (!at) continue;
+    const a = map.latLngToLayerPoint(at), b = map.latLngToLayerPoint(m.getLatLng());
+    if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) >= .5) m.setLatLng(at);
+  }
+  glide();
+}
+function glide() { if (!gliding) gliding = requestAnimationFrame(glideFrame); }
 
 // ---- timing: one tick keeps whichever view is showing fresh ----
 function tick() {
@@ -424,7 +440,7 @@ function tick() {
   if (state.view === 'subway') {
     if (Date.now() - boardsAt >= BOARD_MS) refreshBoards(); else if (!searching()) paintBoards();
   } else if (state.view === 'map' && map && S.layer) {
-    if (Date.now() - trainsAt >= TRAIN_MS) loadTrains(); else for (const [m, t] of marks) m.setLatLng(place(t));
+    if (Date.now() - trainsAt >= TRAIN_MS) loadTrains(); else glide();
   }
 }
 setInterval(tick, TICK_MS);
