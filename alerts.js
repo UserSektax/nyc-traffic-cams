@@ -91,7 +91,7 @@ function apply() {
   if (on('alerts')) { refresh(); replayBox.hidden = false; }
   else { bubbles.clearLayers(); bar.hidden = true; replayBox.hidden = true; subway.setTrouble([]); $('#dzcount').textContent = ''; note(''); }
   if (on('n311')) loadHeat(); else { heatAsk++; heat.clearLayers(); }
-  if (on('work')) loadWork(); else { workAsk++; work.clearLayers(); }
+  if (on('work')) loadWork(); else { workAsk++; work.clearLayers(); workArea = null; }
   clearInterval(timer);
   if (on('alerts') || on('n311')) timer = setInterval(() => {
     if (state.view !== 'map' && !A.notify) return;
@@ -386,14 +386,17 @@ async function loadHeat() {
 
 // ---------------------------------------------------------------- street closures (zoomed in only)
 // NYC DOT's full street closures for construction: whole blocks as dashed orange lines, intersections as red squares.
-let workTimer = null;
+let workTimer = null, workArea = null, workDay = ''; // workArea: the part of the map the closures on screen were fetched for
 function loadWork() {
   clearTimeout(workTimer);
   workTimer = setTimeout(async () => {
     const ask = ++workAsk;
     if (!on('work')) return;
-    if (map.getZoom() < WORK_ZOOM) { work.clearLayers(); note('Zoom in to see street closures.'); return; }
-    const b = map.getBounds(), today = new Date().toISOString().slice(0, 10), w = b.getWest(), e = b.getEast(), so = b.getSouth(), n = b.getNorth();
+    if (map.getZoom() < WORK_ZOOM) { work.clearLayers(); workArea = null; note('Zoom in to see street closures.'); return; }
+    // Asked for half a screen past each edge, so small moves are already covered and nothing is fetched or redrawn.
+    const today = new Date().toISOString().slice(0, 10);
+    if (workArea && workDay === today && workArea.contains(map.getBounds())) return;
+    const b = map.getBounds().pad(.5), w = b.getWest(), e = b.getEast(), so = b.getSouth(), n = b.getNorth();
     // intersects, not within_box: within_box only finds closures lying wholly on screen
     const q = new URLSearchParams({$limit: '1500',
       $where: `intersects(the_geom, 'POLYGON((${w} ${so}, ${e} ${so}, ${e} ${n}, ${w} ${n}, ${w} ${so}))') AND work_start_date <= '${today}T23:59:59' AND work_end_date >= '${today}T00:00:00'`});
@@ -401,6 +404,7 @@ function loadWork() {
       const [rows, corners] = await Promise.all([getJson(`${SOCRATA}i6b5-j7bu.json?${q}`), getJson(`${SOCRATA}478a-yykk.json?${q}`).catch(() => [])]);
       if (ask !== workAsk) return;
       work.clearLayers();
+      workArea = rows.length < 1500 ? b : null; workDay = today; // a full page may have missed some, so it's asked again
       for (const r of Array.isArray(corners) ? corners : []) {
         const [lo, la] = r.the_geom?.coordinates || [];
         if (!Number.isFinite(la)) continue;

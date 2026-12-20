@@ -49,7 +49,9 @@ function load() {
         const lines = parts.map(p => p.map(([lng, lat]) => [lat, lng])).filter(p => p.length > 1);
         if (!lines.length) continue;
         if (row.trafdir === 'TF') { lines.reverse(); for (const l of lines) l.reverse(); }
-        segs.set(row.physicalid, {lines});
+        let s = 90, w = 180, n = -90, e = -180; // its bounding box, so drawing can skip segments off screen
+        for (const l of lines) for (const [lat, lng] of l) { if (lat < s) s = lat; if (lat > n) n = lat; if (lng < w) w = lng; if (lng > e) e = lng; }
+        segs.set(row.physicalid, {lines, box: [s, w, n, e]});
       }
       if (rows.length < 8000) done.push([s, w, n, e]); // a full page may have missed some, so that box is asked again
       draw();
@@ -64,7 +66,9 @@ function draw() {
   layer.clearLayers();
   if (!on() || map.getZoom() < ZOOM || !segs.size) return;
   const z = map.getZoom(), size = z >= 17 ? 5.5 : 4.5, view = map.getBounds().pad(.1), out = [];
-  for (const {lines} of segs.values()) for (const line of lines) {
+  const S = view.getSouth(), W = view.getWest(), N = view.getNorth(), E = view.getEast();
+  // Only segments that reach the view are worked out (the cache can hold thousands from earlier places).
+  for (const {lines, box: [s, w, n, e]} of segs.values()) if (n >= S && s <= N && e >= W && w <= E) for (const line of lines) {
     const pts = line.map(p => map.project(p, z));
     let len = 0;
     for (let i = 1; i < pts.length; i++) len += pts[i].distanceTo(pts[i - 1]);

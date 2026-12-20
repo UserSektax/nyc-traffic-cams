@@ -116,6 +116,7 @@ node tests/oneway.test.js "file://$PWD/index.html"   # one-way street arrows (NY
 node tests/lanes.test.js "file://$PWD/index.html"    # bus lanes and truck routes (stubbed)
 node tests/map3d.test.js "file://$PWD/index.html"    # the 3D view (building tiles stubbed)
 node tests/labels.test.js "file://$PWD/index.html"   # name labels at street level, easier taps on a phone
+node tests/mapspeed.test.js "file://$PWD/index.html" # street-level map stays light: stops, trains and labels only around the view
 node tests/streets.test.js "file://$PWD/index.html"  # tap a street, the viewer's street line (NYC Open Data is stubbed)
 node tests/cones.test.js "file://$PWD/index.html"    # view cones on the map: data, placement, direction, zoom
 node tests/lights.test.js "file://$PWD/index.html"   # traffic lights (the relay is stubbed with saved camera pictures)
