@@ -188,6 +188,12 @@ body.subway-mode :is(#chips,#njlink,#filterline,#lightnote,#savedRoutes,#sharedb
 .subpop b{font-size:16px}
 
 #map{height:calc(100dvh - 200px);min-height:420px;background:var(--bg)}
+#map3d{position:absolute;inset:0;z-index:1001;background:var(--bg)} /* the 3D view sits over the flat map */
+#map3d[hidden]{display:none}
+#gl3d{position:absolute;inset:0}
+#go2d{position:absolute;top:10px;left:10px;z-index:2;width:64px}
+#map #note3d{position:absolute;left:10px;bottom:10px;z-index:2;line-height:1.35;margin:0;padding:4px 8px;text-align:left;max-width:60%;background:var(--field);border:1px solid var(--line);color:var(--ink);font-size:12px}
+#map #go3d{width:44px;margin-top:4px;padding:0}
 #map p{padding:48px 16px;text-align:center;color:var(--mute)}
 body.map-mode{height:100dvh;display:flex;flex-direction:column}
 body.map-mode main{flex:1;min-height:0;padding-bottom:var(--sb)}
@@ -462,6 +468,7 @@ dialog.stream #vyt{display:inline}
 <script src="alerts.js"></script>
 <script src="oneway.js"></script>
 <script src="streets.js"></script>
+<script src="map3d.js"></script>
 <script>
 {
 const BOROUGHS = {Manhattan: 'M', Brooklyn: 'BK', Queens: 'Q', Bronx: 'BX', 'Staten Island': 'SI'}; // badge letters
@@ -1202,6 +1209,7 @@ async function showMap() {
     setupOverlays();
     alerts.attach(map);
     streets.attach(map);
+    map3d.attach(map);
   }
   map.invalidateSize();
   drawMarkers();
@@ -1524,6 +1532,7 @@ function setView(view) {
 const subway = window.NYC_SUBWAY({$, esc, words, state, miles, frame, openViewer, squareMarker, onLayer: () => { $('#mapnote').hidden = true; drawMarkers(); }});
 const oneway = window.NYC_ONEWAY({state});
 const streets = window.NYC_STREETS({$, esc, state});
+const map3d = window.NYC_MAP3D({$, state, openViewer, isDown: c => isDown(c), onMap: () => onMap()});
 const alerts = window.NYC_ALERTS({$, esc, state: Object.assign(state, {say}), save, openViewer, planRoute, subway});
 
 // ---- controls ----
