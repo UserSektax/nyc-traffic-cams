@@ -7,7 +7,7 @@ window.NYC_ALERTS = ({$, esc, state, save, openViewer, planRoute, subway}) => {
 const RELAY = 'https://nyc-alerts.nyc-cams-pukt.workers.dev';
 const SOCRATA = 'https://data.cityofnewyork.us/resource/';
 const KEY = 'nyc-alerts';
-const POLL_MS = 2 * 60e3, FRESH_MS = 15 * 60e3, WORK_ZOOM = 14, NEAR_ROUTE_M = 120;
+const POLL_MS = 2 * 60e3, FRESH_MS = 15 * 60e3, WORK_ZOOM = 14, NEAR_ROUTE_M = 120, CLOSED_ROUTE_M = 25, CLOSURE_MS = 30 * 60e3;
 const RED = '#b3261e', FILL = '#d93025';
 const ICON = {fire: '🔥', water: '💧', gas: '⚠️', power: '⚡', police: '🚓', transit: '🚇', traffic: '🚧', crash: '💥', roadwork: '🚧', event: '🎪', weather: '🌧️', other: '❗'};
 const KIND = {fire: 'Fire', water: 'Water', gas: 'Gas', power: 'Power', police: 'Police activity', transit: 'Transit', traffic: 'Traffic', crash: 'Crash',
@@ -50,7 +50,7 @@ function attach(m) {
     const d = L.DomUtil.create('div', 'layers dzlayers');
     d.innerHTML = '<button type="button" id="lyAlerts" class="tool" aria-pressed="false">Alerts <span id="dzcount"></span></button>'
       + '<button type="button" id="ly311" class="tool" aria-pressed="false">311 reports</button>'
-      + '<button type="button" id="lyWork" class="tool" aria-pressed="false">Work zones</button><p id="dznote" role="status" hidden></p>';
+      + '<button type="button" id="lyWork" class="tool" aria-pressed="false">Closures</button><p id="dznote" role="status" hidden></p>';
     L.DomEvent.disableClickPropagation(d);
     L.DomEvent.disableScrollPropagation(d);
     return d;
@@ -150,6 +150,18 @@ async function commute() {
       hits.get(r.name).push(i);
     }
   }
+  // street closures (NYC DOT's construction closures, blocks and intersections) right on a saved route
+  closedHits = new Map();
+  if (routes.length) {
+    await loadClosures();
+    for (const r of routes) {
+      const line = A.paths[routeKey(r)];
+      if (!line) continue;
+      // the route runs along the closed block (its middle is on the route), or through the closed intersection
+      const list = closures.list.filter(c => { const [lat, lng] = c.mid; return nearLine({lat, lng}, line, CLOSED_ROUTE_M); });
+      if (list.length) closedHits.set(r.name, list);
+    }
+  }
   try { await subway.loadStations(); } catch {}
   const mine = new Set(subway.myLines());
   troubleLines = [...new Set(subAlerts.flatMap(a => a.lines || []))];
@@ -192,23 +204,58 @@ function inPoly(g, lat, lng) {
     }
     return inside; });
 }
+// Today's street closures citywide, both kinds, as {id, pts: [[lat, lng], …], text}; asked for again every 30 minutes.
+let closures = {at: 0, list: []}, closedHits = new Map();
+async function loadClosures() {
+  if (Date.now() - closures.at < CLOSURE_MS) return;
+  const today = new Date().toISOString().slice(0, 10), when = `work_start_date <= '${today}T23:59:59' AND work_end_date >= '${today}T00:00:00'`;
+  const q = sel => new URLSearchParams({$select: sel, $limit: '5000', $where: when});
+  try {
+    const [blocks, corners] = await Promise.all([
+      getJson(`${SOCRATA}i6b5-j7bu.json?${q('uniqueid,onstreetname,fromstreetname,tostreetname,purpose,work_end_date,the_geom')}`),
+      getJson(`${SOCRATA}478a-yykk.json?${q('uniqueid,onstreetname,fromstreetname,purpose,work_end_date,the_geom')}`)]);
+    const list = [];
+    for (const b of Array.isArray(blocks) ? blocks : []) {
+      const pts = (b.the_geom?.coordinates || []).flat().map(([lo, la]) => [la, lo]);
+      if (pts.length) list.push({id: b.uniqueid, pts, mid: middle(pts), text: `${title(b.onstreetname)}, ${title(b.fromstreetname)} to ${title(b.tostreetname)}`, until: b.work_end_date});
+    }
+    for (const c of Array.isArray(corners) ? corners : []) {
+      const [lo, la] = c.the_geom?.coordinates || [];
+      if (Number.isFinite(la)) list.push({id: c.uniqueid, pts: [[la, lo]], mid: [la, lo], text: `${title(c.onstreetname)} at ${title(c.fromstreetname)}`, until: c.work_end_date, corner: true});
+    }
+    closures = {at: Date.now(), list};
+  } catch { /* keep the last list; try again next time */ }
+}
+// the point half way along a line of [lat, lng]
+function middle(pts) {
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) total += metres(pts[i - 1], pts[i]);
+  for (let i = 1, half = total / 2; i < pts.length; i++) {
+    const d = metres(pts[i - 1], pts[i]);
+    if (half <= d) { const t = d ? half / d : 0; return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t]; }
+    half -= d;
+  }
+  return pts[0];
+}
 function paintBar(routes, hits, mine, myTrouble) {
   if (!on('alerts')) { bar.hidden = true; return; }
   const bits = [];
   for (const [name, list] of hits) bits.push(`<b>${list.length}</b> on ${esc(name)}`);
+  for (const [name, list] of closedHits) bits.push(`<span title="${esc(list.map(c => c.text).join('; '))}"><b>${list.length}</b> closed ${list.length > 1 ? 'streets' : 'street'} on ${esc(name)}</span>`);
   if (myTrouble.length) bits.push(`${myTrouble.map(l => subway.COL ? `<span class="ln" style="background:${subway.COL[l]?.[0] || '#3b3830'};color:${subway.COL[l]?.[1] || '#fff'}">${esc(l === 'SIR' ? 'SI' : l)}</span>` : esc(l)).join('')} service alert${myTrouble.length > 1 ? 's' : ''}`);
   const watching = routes.length || mine.size;
   const head = !watching ? 'Save a route or a subway station to watch your commute.'
     : bits.length ? `Your commute: ${bits.join(' · ')}` : `Your commute is clear${routes.length ? ` (${routes.length} route${routes.length > 1 ? 's' : ''}` : ' ('}${routes.length && mine.size ? ', ' : ''}${mine.size ? `${mine.size} line${mine.size > 1 ? 's' : ''}` : ''}).`;
   bar.className = bits.length ? 'hit' : '';
-  bar.innerHTML = `<span id="dztext">${head}</span>${hits.size ? '<button type="button" id="dzshow" class="tool">Show</button>' : ''}`
+  bar.innerHTML = `<span id="dztext">${head}</span>${hits.size || closedHits.size ? '<button type="button" id="dzshow" class="tool">Show</button>' : ''}`
     + (watching && 'Notification' in window ? `<button type="button" id="dznotify" class="tool" aria-pressed="${A.notify && Notification.permission === 'granted'}">🔔 Notify me</button>` : '');
   bar.hidden = false;
 }
 function showMine() {
-  const list = items.filter(i => mineIds.has(i.id));
-  if (!list.length) return;
-  const b = L.latLngBounds(list.map(i => [i.lat, i.lng]));
+  const list = items.filter(i => mineIds.has(i.id)), shut = [...closedHits.values()].flat();
+  if (!list.length && !shut.length) return;
+  const b = L.latLngBounds([...list.map(i => [i.lat, i.lng]), ...shut.flatMap(c => c.pts)]);
+  if (shut.length && !on('work')) { state.layers.work = true; save(); apply(); } // show the closures themselves
   for (const p of Object.values(A.paths)) for (const pt of p) b.extend(pt);
   map.fitBounds(b, {padding: [40, 40], maxZoom: 15});
 }
@@ -337,36 +384,46 @@ async function loadHeat() {
   }
 }
 
-// ---------------------------------------------------------------- street work zones (zoomed in only)
-let workTimer = null, workArea = null, workDay = ''; // workArea: the part of the map the zones on screen were fetched for
+// ---------------------------------------------------------------- street closures (zoomed in only)
+// NYC DOT's full street closures for construction: whole blocks as dashed orange lines, intersections as red squares.
+let workTimer = null, workArea = null, workDay = ''; // workArea: the part of the map the closures on screen were fetched for
 function loadWork() {
   clearTimeout(workTimer);
   workTimer = setTimeout(async () => {
     const ask = ++workAsk;
     if (!on('work')) return;
-    if (map.getZoom() < WORK_ZOOM) { work.clearLayers(); workArea = null; note('Zoom in to see street work zones.'); return; }
+    if (map.getZoom() < WORK_ZOOM) { work.clearLayers(); workArea = null; note('Zoom in to see street closures.'); return; }
     // Asked for half a screen past each edge, so small moves are already covered and nothing is fetched or redrawn.
     const today = new Date().toISOString().slice(0, 10);
     if (workArea && workDay === today && workArea.contains(map.getBounds())) return;
-    const b = map.getBounds().pad(.5);
+    const b = map.getBounds().pad(.5), w = b.getWest(), e = b.getEast(), so = b.getSouth(), n = b.getNorth();
+    // intersects, not within_box: within_box only finds closures lying wholly on screen
     const q = new URLSearchParams({$limit: '1500',
-      $where: `within_box(the_geom, ${b.getNorth()}, ${b.getWest()}, ${b.getSouth()}, ${b.getEast()}) AND work_start_date <= '${today}T23:59:59' AND work_end_date >= '${today}T00:00:00'`});
+      $where: `intersects(the_geom, 'POLYGON((${w} ${so}, ${e} ${so}, ${e} ${n}, ${w} ${n}, ${w} ${so}))') AND work_start_date <= '${today}T23:59:59' AND work_end_date >= '${today}T00:00:00'`});
     try {
-      const rows = await getJson(`${SOCRATA}i6b5-j7bu.json?${q}`);
+      const [rows, corners] = await Promise.all([getJson(`${SOCRATA}i6b5-j7bu.json?${q}`), getJson(`${SOCRATA}478a-yykk.json?${q}`).catch(() => [])]);
       if (ask !== workAsk) return;
       work.clearLayers();
       workArea = rows.length < 1500 ? b : null; workDay = today; // a full page may have missed some, so it's asked again
+      for (const r of Array.isArray(corners) ? corners : []) {
+        const [lo, la] = r.the_geom?.coordinates || [];
+        if (!Number.isFinite(la)) continue;
+        const until = r.work_end_date ? new Date(r.work_end_date).toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'}) : '';
+        L.circleMarker([la, lo], {renderer: svg, pane: 'work', radius: 7, color: '#8a2e1f', weight: 2, fillColor: '#d93025', fillOpacity: .7, className: 'closedcorner'})
+          .bindTooltip(`<b>Intersection closed</b><br>${esc(title(r.onstreetname))} at ${esc(title(r.fromstreetname))}<br>${esc(title(r.purpose || 'Street work'))}${until ? `<br>until ${until}` : ''}`, {sticky: true})
+          .addTo(work);
+      }
       for (const r of Array.isArray(rows) ? rows : []) {
         const lines = (r.the_geom?.coordinates || []).map(l => l.map(([lo, la]) => [la, lo]));
         if (!lines.length) continue;
         const until = r.work_end_date ? new Date(r.work_end_date).toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'}) : '';
         L.polyline(lines, {renderer: svg, pane: 'work', color: '#d9731a', weight: 6, opacity: .8, lineCap: 'butt', dashArray: '8 5', className: 'workzone'})
-          .bindTooltip(`<b>${esc(title(r.onstreetname))}</b> ${esc(title(r.fromstreetname))} → ${esc(title(r.tostreetname))}<br>${esc(title(r.purpose || 'Street work'))}${until ? `<br>until ${until}` : ''}`, {sticky: true})
+          .bindTooltip(`<b>Closed: ${esc(title(r.onstreetname))}</b> ${esc(title(r.fromstreetname))} → ${esc(title(r.tostreetname))}<br>${esc(title(r.purpose || 'Street work'))}${until ? `<br>until ${until}` : ''}`, {sticky: true})
           .addTo(work);
       }
-      if (!on('alerts')) note(rows.length ? '' : 'No street work here today.');
+      if (!on('alerts')) note(rows.length || corners.length ? '' : 'No street closures here today.');
     } catch {
-      if (ask === workAsk) note('Couldn’t load street work zones.');
+      if (ask === workAsk) note('Couldn’t load street closures.');
     }
   }, 300);
 }
