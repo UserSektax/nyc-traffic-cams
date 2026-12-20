@@ -3,7 +3,7 @@
 // screen. Its TRAFDIR field is relative to the order of the segment's points, not a compass direction:
 //   FT  one-way, traffic goes from the first point to the last      TF  one-way, from the last point to the first
 //   TW  two-way (no arrows)                                         NV  not for vehicles (no arrows)
-// index.html passes in what it shares and adds the "One-way" switch.
+// They're part of the map, always on (no switch). index.html passes in what it shares.
 window.NYC_ONEWAY = ({state}) => {
 const API = 'https://data.cityofnewyork.us/resource/inkn-q76z.json';
 const ZOOM = 16, GAP_PX = 110, MIN_PX = 26, MAX_KEPT = 20000;
@@ -21,7 +21,7 @@ function attach(m) {
   map.on('zoomend', draw);
   apply();
 }
-const on = () => state.layers.oneway !== false;
+const on = () => true; // always part of the map
 function apply() {
   if (!map) return;
   if (on()) { load(); draw(); } else { ask++; layer.clearLayers(); }

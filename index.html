@@ -512,7 +512,7 @@ const state = {
   size: saved.size || 'm',
   view: ['map', 'subway'].includes(saved.view) ? saved.view : 'grid',
   layers: {radar: !!saved.layers?.radar, speeds: !!saved.layers?.speeds, alerts: saved.layers?.alerts !== false, n311: !!saved.layers?.n311, work: !!saved.layers?.work,
-    hideDown: !!saved.layers?.hideDown, oneway: saved.layers?.oneway !== false}, // map overlays that are switched on (Alerts and One-way start on); hideDown: broken cameras left off the map
+    hideDown: !!saved.layers?.hideDown}, // map overlays that are switched on (Alerts starts on); hideDown: broken cameras left off the map
   around: null, // the cameras beside a station, while one opened from its board is in the viewer
   fav: new Set(Array.isArray(saved.fav) ? saved.fav : []),
   routes: (Array.isArray(saved.routes) ? saved.routes : []) // saved routes: {name, from: {lat, lng}, to: camera id}
@@ -1319,7 +1319,6 @@ function setupOverlays() {
     const d = L.DomUtil.create('div', 'layers');
     d.innerHTML = '<button type="button" id="lyRadar" class="tool" aria-pressed="false">Radar</button>'
       + '<button type="button" id="lySpeeds" class="tool" aria-pressed="false">Speeds</button>'
-      + '<button type="button" id="lyOneway" class="tool" aria-pressed="false" title="Arrows on one-way streets, at street level">One-way</button>'
       + (DOWN.size ? '<button type="button" id="lyDown" class="tool" aria-pressed="false" title="Leave cameras that look broken off the map">Hide down</button>' : '')
       + '<p id="lyNote" role="status" hidden></p>';
     L.DomEvent.disableClickPropagation(d);
@@ -1328,11 +1327,6 @@ function setupOverlays() {
   new Switches({position: 'topright'}).addTo(map);
   for (const k of ['radar', 'speeds']) $(k === 'radar' ? '#lyRadar' : '#lySpeeds').addEventListener('click', () => {
     state.layers[k] = !state.layers[k];
-    save();
-    applyOverlays();
-  });
-  $('#lyOneway').addEventListener('click', () => {
-    state.layers.oneway = !state.layers.oneway;
     save();
     applyOverlays();
   });
@@ -1350,8 +1344,6 @@ function applyOverlays() {
   const {radar: r, speeds: s} = state.layers;
   $('#lyRadar').setAttribute('aria-pressed', r);
   $('#lySpeeds').setAttribute('aria-pressed', s);
-  $('#lyOneway').setAttribute('aria-pressed', state.layers.oneway);
-  oneway.apply();
   if (r && !radar) radar = L.tileLayer.wms(RADAR_WMS, {layers: 'conus_bref_qcd', format: 'image/png', transparent: true, opacity: .55,
     pane: 'radar', attribution: 'Radar &copy; NOAA/NWS'}).addTo(map);
   if (!r && radar) { radar.remove(); radar = null; }
