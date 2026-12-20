@@ -430,5 +430,28 @@ function loadWork() {
 const title = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim().replace(/\b[a-z]/g, c => c.toUpperCase());
 
 document.addEventListener('visibilitychange', () => { if (!document.hidden && map && on('alerts') && Date.now() - (updated || 0) > POLL_MS) refresh(); });
-return {attach, apply, refresh, routesChanged: () => { routesAt = ''; if (map && on('alerts')) refresh(); }};
+// For the Smart wall: what's active now (fetched if the map hasn't asked lately; the map repaints on its own next
+// refresh), and each saved route's line (planned once and kept, the same lines the commute bar checks).
+async function now() {
+  if (Date.now() - (updated || 0) > POLL_MS) {
+    try {
+      const d = await getJson(RELAY + '/now');
+      items = Array.isArray(d.items) ? d.items.filter(i => Number.isFinite(i.lat) && Number.isFinite(i.lng)) : [];
+      sources = d.sources || {}; updated = d.updated || Date.now(); failed = false;
+    } catch { failed = true; }
+  }
+  return items.map(i => ({...i, label: `${ICON[i.kind] || ICON.other} ${KIND[i.kind] || 'Alert'}`}));
+}
+async function routeLines() {
+  const out = [];
+  let planned = false;
+  for (const r of state.routes.filter(r => state.byId.has(r.to))) {
+    const k = routeKey(r);
+    if (!A.paths[k]) { try { A.paths[k] = simplify((await planRoute(r.from, state.byId.get(r.to))).coords); planned = true; } catch {} }
+    if (A.paths[k]) out.push({name: r.name, line: A.paths[k]});
+  }
+  if (planned) keep();
+  return out;
+}
+return {attach, apply, refresh, now, routeLines, routesChanged: () => { routesAt = ''; if (map && on('alerts')) refresh(); }};
 };

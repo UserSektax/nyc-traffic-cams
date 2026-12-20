@@ -493,5 +493,7 @@ $('#lineChips').addEventListener('click', e => {
   if (state.view === 'map') drawLayer();
   $('#lineChips').scrollLeft = x;
 });
-return {show, attach, drawLayer, setTrouble, myLines, loadStations, COL, alerts: () => api('/alerts'), crowded: () => S.layer && !!map && map.getZoom() < 14, find: text => { q = text; paintList(); }};
+// the saved stations with their places, once the station list has loaded (for the Smart wall)
+const savedStations = () => S.boards.map(b => byId.get(b.id)).filter(s => s && Number.isFinite(s.lat) && Number.isFinite(s.lng));
+return {show, attach, drawLayer, setTrouble, myLines, loadStations, savedStations, COL, alerts: () => api('/alerts'), crowded: () => S.layer && !!map && map.getZoom() < 14, find: text => { q = text; paintList(); }};
 };
