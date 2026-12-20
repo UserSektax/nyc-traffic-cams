@@ -78,3 +78,20 @@ at most 30 new street crossings; the rest wait for the next run.
 ```sh
 node --test relay/*.test.mjs   # the Worker's rules, with every service stubbed
 ```
+
+# Planes Worker
+
+[`planes-worker.js`](planes-worker.js) hands the app's **Planes** switch the aircraft over New York right now. The free
+ADS-B feeds ([adsb.lol](https://adsb.lol), with [adsb.fi](https://adsb.fi) as a backup) don't let a web page on another
+site read them, so the app asks this Worker, which adds the header, trims each plane to what the map shows, and shares one
+answer among everyone for 4 seconds. It answers only the app's own site and `server.py`, and stores nothing.
+
+## Set it up
+
+1. In Cloudflare, **Workers & Pages** → **Create** → **Create Worker**, name it `nyc-planes`, deploy, then **Edit code**,
+   paste [`planes-worker.js`](planes-worker.js) and deploy. No storage, secrets or cron needed.
+2. Put the Worker's address in `planes.js` as `RELAY`.
+
+The free plan allows 100,000 requests a day: each phone with Planes on asks every 5 seconds while the map is open, about
+720 an hour.
+
