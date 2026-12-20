@@ -22,8 +22,8 @@ run(async () => {
   const page = await ctx.newPage();
   trackErrors(page, errors);
   await page.goto(BASE);
-  await page.waitForSelector('#lyOneway[aria-pressed="true"]');
-  check(true, 'the map has a One-way switch, on from the start');
+  await page.waitForSelector('#lyRadar');
+  check(!await page.locator('#lyOneway').count(), 'one-way arrows are part of the map: there is no switch for them');
   await page.waitForTimeout(800);
   check(!asked.length && !await page.locator('path.oneway').count(), 'zoomed out, no street data is fetched and no arrows drawn');
 
@@ -47,7 +47,7 @@ run(async () => {
   const p2 = await ctx2.newPage();
   trackErrors(p2, errors);
   await p2.goto(BASE);
-  await p2.waitForSelector('#lyOneway');
+  await p2.waitForFunction(() => window.__map);
   await p2.evaluate(() => { window.__map.setView([40.7575, -73.9848], 17, { animate: false }); });
   await p2.waitForSelector('path.oneway', { state: 'attached', timeout: 8000 });
   // each chevron is "M back-left L tip L back-right"; its tip lies past the middle of its two back points in the way traffic goes
@@ -72,25 +72,7 @@ run(async () => {
   check(true, 'zoomed back out, the arrows go away');
   await p2.evaluate(() => { window.__map.setZoom(17, { animate: false }); });
   await p2.waitForSelector('path.oneway', { state: 'attached' });
-  await p2.click('#lyOneway');
-  check(await p2.getAttribute('#lyOneway', 'aria-pressed') === 'false' && !await p2.locator('path.oneway').count(), 'the switch takes them away');
-  const saved = await p2.evaluate(() => localStorage.getItem('nyc-cams'));
-  const kept = JSON.parse(saved).layers.oneway;
-  // a second visit, starting from what the first one saved (a fresh browser, so no write can still be on its way)
-  const ctx3 = await browser.newContext({ viewport: { width: 1000, height: 800 } });
-  await ctx3.addInitScript(([v]) => {
-    if (!sessionStorage.getItem('seeded')) { localStorage.setItem('nyc-cams', v); sessionStorage.setItem('seeded', '1'); }
-    let l;
-    Object.defineProperty(window, 'L', { configurable: true, get: () => l, set: x => { l = x; x.Map.addInitHook(function () { window.__map = this; }); } });
-  }, [saved]);
-  await ctx3.route('**/data.cityofnewyork.us/resource/inkn-q76z.json**', r => r.fulfill(json(ROWS)));
-  const p3 = await ctx3.newPage();
-  trackErrors(p3, errors);
-  await p3.goto(BASE);
-  await p3.waitForFunction(() => window.__map);
-  await p3.evaluate(() => { window.__map.setView([40.7575, -73.9848], 17, { animate: false }); });
-  await p3.waitForTimeout(1000);
-  check(kept === false && await p3.getAttribute('#lyOneway', 'aria-pressed') === 'false' && !await p3.locator('path.oneway').count(), 'and is remembered');
+  check(true, 'zoomed in again, they come back');
 
   check(!errors.length, `no script errors ${errors.join(' / ')}`);
   await browser.close();
