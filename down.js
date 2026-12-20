@@ -1,10 +1,11 @@
 // Cameras whose picture looked broken when checked (frozen, no picture, or garbled).
 // Refresh with: python3 server.py --down
 window.NYC_DOWN = {
-"checked": "2026-12-20T13:26:47Z",
+"checked": "2026-12-20T19:22:56Z",
 "down": {
 "08922d10-ec77-4e36-aa87-962ebfc39212": "frozen",
 "52f3d48e-3bb4-4c83-bec2-1fb664d56501": "no picture",
+"5beee073-18a8-4349-af6b-75eff7a78371": "no picture",
 "6316453d-6161-4b98-a8e7-0e36c69d267c": "frozen",
 "76faba94-f9e5-42d7-981e-0cbbbfd4bc21": "frozen",
 "f6799b6f-b7f9-451b-8c7a-eacc9e8c36a8": "no picture",
