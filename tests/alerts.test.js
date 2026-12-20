@@ -49,9 +49,11 @@ run(async () => {
     { latitude: '40.7580', longitude: '-73.9855', complaint_type: 'Street Condition' }, { latitude: '40.7581', longitude: '-73.9856', complaint_type: 'Illegal Parking' },
     { latitude: '40.70', longitude: '-73.95', complaint_type: 'Sewer' }])); });
   await ctx.route('**/data.cityofnewyork.us/resource/inkn-q76z.json**', r => r.fulfill(json([]))); // one-way streets: none here
-  await ctx.route('**/data.cityofnewyork.us/resource/i6b5-j7bu.json**', r => { asked.work++; r.fulfill(json([
-    { the_geom: { type: 'MultiLineString', coordinates: [[[-73.9870, 40.7575], [-73.9850, 40.7590]]] }, onstreetname: 'WEST 45 STREET', fromstreetname: '7 AVENUE',
-      tostreetname: 'BROADWAY', purpose: 'MAJOR INSTALLATIONS - TELEPHONE', work_end_date: '2027-03-08T00:00:00.000' }])); });
+  await ctx.route('**/data.cityofnewyork.us/resource/478a-yykk.json**', r => r.fulfill(json([ // a closed intersection, off the route
+    { the_geom: { type: 'Point', coordinates: [-73.95, 40.70] }, onstreetname: 'BEDFORD AVENUE', fromstreetname: 'GRAND STREET', purpose: 'CORES OR BORINGS', work_end_date: '2027-01-08T00:00:00.000' }])));
+  await ctx.route('**/data.cityofnewyork.us/resource/i6b5-j7bu.json**', r => { if (/intersects/.test(decodeURIComponent(r.request().url()))) asked.work++; r.fulfill(json([
+    { the_geom: { type: 'MultiLineString', coordinates: [[[-73.98969, 40.75403], [-73.98763, 40.75598]]] }, onstreetname: '7 AVENUE', fromstreetname: 'WEST 37 STREET',
+      tostreetname: 'WEST 39 STREET', purpose: 'MAJOR INSTALLATIONS - TELEPHONE', work_end_date: '2027-03-08T00:00:00.000' }])); });
   const page = await ctx.newPage();
   trackErrors(page, errors);
   await page.clock.install();
@@ -71,6 +73,7 @@ run(async () => {
   await page.waitForFunction(() => /Home → Work/.test(document.querySelector('#dzbar')?.textContent || ''));
   const bar = await page.textContent('#dzbar');
   check(/1\s*on Home → Work/.test(bar), `the commute bar names the route with an alert on it (“${bar.trim()}”)`);
+  check(/1\s*closed street on Home → Work/.test(bar), `and a street closed for construction on the route (7 Av), not the one in Brooklyn (“${bar.trim()}”)`);
   check(/L/.test(bar) && /service alert/.test(bar), 'and the alert on a saved station’s line (L)');
   check(await page.locator('path.aoe.mine').count() === 1, 'the bubble on the route is outlined heavier');
   check(asked.osrm === 1, 'the route’s line is fetched once');
