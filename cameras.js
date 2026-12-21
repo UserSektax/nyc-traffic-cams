@@ -1,6 +1,6 @@
-// NYC DOT traffic cameras, saved 2026-12-18 from https://webcams.nyctmc.org/api/cameras
+// NYC DOT traffic cameras, saved 2026-12-21 from https://webcams.nyctmc.org/api/cameras
 // Refresh with: python3 server.py --update
-window.NYC_CAMERAS = {"saved":"2026-12-18","cameras":[
+window.NYC_CAMERAS = {"saved":"2026-12-21","cameras":[
 {"id":"f2b94b32-fc41-42b6-935d-8330374ca05a","name":"1 Ave @ 110 St","lat":40.792177,"lng":-73.93825,"area":"Manhattan"},
 {"id":"38c07664-0329-471e-997f-6a9015a5bcef","name":"1 Ave @ 124 St","lat":40.801009,"lng":-73.931756,"area":"Manhattan"},
 {"id":"23994d9e-7e59-4808-8d47-405f779d19cf","name":"1 Ave @ 14 St","lat":40.731361,"lng":-73.982486,"area":"Manhattan"},
@@ -424,7 +424,6 @@ window.NYC_CAMERAS = {"saved":"2026-12-18","cameras":[
 {"id":"19a2c89d-ea4d-437a-ae0c-2902ade217d6","name":"Central Park West @ 96 St","lat":40.791667,"lng":-73.964697,"area":"Manhattan"},
 {"id":"5caa3ace-277b-42db-97bd-585f29b0d49f","name":"Central Park West @ W 61 St","lat":40.769303,"lng":-73.980882,"area":"Manhattan"},
 {"id":"b222af52-75f2-4588-80ef-354bb7c159c8","name":"Church St @ Park Pl","lat":40.713276,"lng":-74.009276,"area":"Manhattan"},
-{"id":"5beee073-18a8-4349-af6b-75eff7a78371","name":"Church Street @ Vesey","lat":40.712078,"lng":-74.010108,"area":"Manhattan"},
 {"id":"e96fb86f-4bf6-4f97-b7f3-ec4f2e960788","name":"Clearview @ Northern Blvd","lat":40.757725,"lng":-73.776798,"area":"Queens"},
 {"id":"90775fd8-1c70-42f1-aee1-594db85be7ba","name":"Clearview Expy @ 26 Ave","lat":40.775439,"lng":-73.78418,"area":"Queens"},
 {"id":"247c548c-da8e-45fc-8183-6f82be28edee","name":"Clearview Expy @ 35 Ave","lat":40.766534,"lng":-73.780961,"area":"Queens"},
@@ -540,6 +539,7 @@ window.NYC_CAMERAS = {"saved":"2026-12-18","cameras":[
 {"id":"7b0f1486-6c0c-4bd4-ac8b-800c4bf2176e","name":"Flushing Ave @ Navy St","lat":40.698327,"lng":-73.980586,"area":"Brooklyn"},
 {"id":"2e0d5197-6073-411f-9d1a-326b30841679","name":"Flushing Ave @ Williamsburg W St","lat":40.698104,"lng":-73.962851,"area":"Brooklyn"},
 {"id":"e6a7fd91-8669-4c27-a8d8-8a6941b62759","name":"Flushing Bridge","lat":40.762558,"lng":-73.83709,"area":"Queens"},
+{"id":"f6ca5824-45da-48a9-8268-2725eed58b79","name":"Fordham Rd @ Grand Concourse","lat":40.862444,"lng":-73.897131,"area":"Bronx"},
 {"id":"2a0ec6ff-9284-466a-9785-9f6df84ea4cf","name":"Fordham Rd @ Hughes Ave","lat":40.858209,"lng":-73.884347,"area":"Bronx"},
 {"id":"b591a4be-a1aa-4978-ab2c-be4a17eb190e","name":"Fordham Rd @ Major Deegan Expy","lat":40.861906,"lng":-73.912878,"area":"Bronx"},
 {"id":"ddc62c2f-dab2-48e0-918e-742e62e78ec1","name":"Fort Hamilton Pkwy @ 60 St","lat":40.6332,"lng":-74.0057,"area":"Brooklyn"},
@@ -642,7 +642,6 @@ window.NYC_CAMERAS = {"saved":"2026-12-18","cameras":[
 {"id":"e85785e6-d889-4811-8ba5-2e389942431f","name":"Kissena Blvd @ Sanford Ave","lat":40.757138,"lng":-73.827106,"area":"Queens"},
 {"id":"cde75072-a814-46b4-8785-765b314c43e8","name":"Korean War Veterans Pkwy @ Arden Ave","lat":40.546677,"lng":-74.180783,"area":"Staten Island"},
 {"id":"156b0613-239a-4e77-aa0e-0a4becfc0b05","name":"Lenox Ave @ 125 St","lat":40.80798,"lng":-73.945472,"area":"Manhattan"},
-{"id":"f6799b6f-b7f9-451b-8c7a-eacc9e8c36a8","name":"Lenox Ave @ 135 St","lat":40.814104,"lng":-73.94086,"area":"Manhattan"},
 {"id":"bff66919-97a3-47ca-b16d-ca07ff93a546","name":"Lexington Ave @ 23 St","lat":40.739506,"lng":-73.984741,"area":"Manhattan"},
 {"id":"0b4bd3d3-1741-49b3-87cc-d0960fa5f424","name":"Lexington Ave @ 34 St","lat":40.746401,"lng":-73.979731,"area":"Manhattan"},
 {"id":"1546f761-039c-4b5c-af5e-75c83c9f603f","name":"Lexington Ave @ 42 St","lat":40.751449,"lng":-73.976061,"area":"Manhattan"},
@@ -794,7 +793,6 @@ window.NYC_CAMERAS = {"saved":"2026-12-18","cameras":[
 {"id":"6d4bed01-9b6f-45c1-ae3a-159ca91125ba","name":"QBB Uramp @ 23 St","lat":40.75147,"lng":-73.942071,"area":"Queens"},
 {"id":"e179ded3-4cdc-4110-ac9c-f12c20f9ccad","name":"Qns Blvd @ 65 Ave","lat":40.727974,"lng":-73.857651,"area":"Queens"},
 {"id":"97e0da4b-551e-4ef4-a12a-7cbcc0b8560a","name":"Qns Blvd @ 65 PL","lat":40.740859,"lng":-73.899668,"area":"Queens"},
-{"id":"52f3d48e-3bb4-4c83-bec2-1fb664d56501","name":"Qns Blvd @ QnCnt Mall","lat":40.733568,"lng":-73.869324,"area":"Queens"},
 {"id":"cc6c54fa-43fb-4484-a598-20feea2adb89","name":"Queens Blvd @ 36 St","lat":40.744584,"lng":-73.928866,"area":"Queens"},
 {"id":"c361e170-2da7-4e96-9546-296e766b37ad","name":"Queens Blvd @ 39 ST","lat":40.744152,"lng":-73.926136,"area":"Queens"},
 {"id":"8e07d72b-94cd-44c4-b92a-48decda031d2","name":"Queens Blvd @ 39 St - East","lat":40.74383,"lng":-73.926217,"area":"Queens"},
@@ -858,6 +856,7 @@ window.NYC_CAMERAS = {"saved":"2026-12-18","cameras":[
 {"id":"cd52aa01-1d36-4d0a-bf03-79cb78ffadae","name":"Sands St @ Jay St - quad - 149.27","lat":40.699972,"lng":-73.986858,"area":"Brooklyn"},
 {"id":"e184e99b-6bbd-4dd7-a36b-ad17ca50ad36","name":"Sands St @ Jay St - quad - ptz - 149.26","lat":40.699972,"lng":-73.986858,"area":"Brooklyn"},
 {"id":"82ff853c-50e3-403a-855b-5f17708a4f38","name":"Sands St @ Pearl St - quad - ptz - 1.10","lat":40.700056,"lng":-73.987778,"area":"Brooklyn"},
+{"id":"fbfe89f1-6410-4189-bbeb-7e5fce28bf82","name":"School Rd @ Bay St","lat":40.607106,"lng":-74.060997,"area":"Staten Island"},
 {"id":"a01a8c98-d314-4eb4-b97c-4a4f80d71c4b","name":"Seagirt Blvd @ B 32 St","lat":40.5958,"lng":-73.764771,"area":"Queens"},
 {"id":"f2326b69-830d-4d1b-9cbc-a678823315c5","name":"Seagirt Blvd @ B 9 St","lat":40.596501,"lng":-73.744193,"area":"Queens"},
 {"id":"d7d6c994-492d-4f3a-895e-745596825fb4","name":"SEDGWICK AVE @ CEDAR AVE","lat":40.8521,"lng":-73.9207,"area":"Bronx"},
@@ -927,7 +926,6 @@ window.NYC_CAMERAS = {"saved":"2026-12-18","cameras":[
 {"id":"9c0718c5-0ae9-4170-bea0-9b5d7d61e0c4","name":"WBB-26 SIR @ Kent Ave","lat":40.712282,"lng":-73.967862,"area":"Brooklyn"},
 {"id":"f5d272cf-3bc6-48c3-94d0-808c4003a4e9","name":"WBB-4 @ NOR Bklyn-Mid Span","lat":40.713463,"lng":-73.97145,"area":"Brooklyn"},
 {"id":"a9979a0c-71f2-4f5e-a87c-4d29c1104d5c","name":"WBB-6 North Rdwy @ Delancey St & Clinton St","lat":40.717805,"lng":-73.985691,"area":"Manhattan"},
-{"id":"2334b7bd-a237-4bf5-9224-5241bd4ee29e","name":"WBB-6 South Rdwy @ Delancy St and Clinton St","lat":40.717622,"lng":-73.985843,"area":"Manhattan"},
 {"id":"d4add2b5-0a3c-43dd-ad8f-edc72b9ab2e5","name":"WBB-8 NIR Bklyn Anch./Kent Av","lat":40.712379,"lng":-73.967807,"area":"Brooklyn"},
 {"id":"e5cd3feb-ca2f-4108-b6ae-678b5ec32dab","name":"Webster Ave @ E 165","lat":40.827872,"lng":-73.912005,"area":"Bronx"},
 {"id":"e08c24be-e2fe-4d83-bc08-bf88cdebdd63","name":"Webster Ave @ E 180 St","lat":40.851889,"lng":-73.898344,"area":"Bronx"},
