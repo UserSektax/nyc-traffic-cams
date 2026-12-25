@@ -1,19 +1,24 @@
 // Cameras whose picture looked broken when checked (frozen, no picture, or garbled).
 // Refresh with: python3 server.py --down
 window.NYC_DOWN = {
-"checked": "2026-12-25T01:45:33Z",
+"checked": "2026-12-25T04:32:57Z",
 "down": {
 "08922d10-ec77-4e36-aa87-962ebfc39212": "frozen",
+"111e79a9-eb5a-44d0-b062-481ac0a81901": "no picture",
 "1817f0b6-148f-4105-a5d6-2a53079aad39": "frozen",
 "1da7a29e-9993-4b93-b13a-e29b40c2069d": "no picture",
+"33ea5ed1-0d62-4f44-9fda-fda5c2327eed": "no picture",
+"3c1e0011-7dbc-4bc9-af2d-e9347754bf91": "no picture",
 "4d39d6d1-a009-480f-9851-2571a5df1174": "no picture",
 "6029af32-7e3c-412f-804e-b34166300799": "no picture",
 "6316453d-6161-4b98-a8e7-0e36c69d267c": "no picture",
 "680f6950-8ae6-4746-b8ce-4bc28f10f79d": "frozen",
 "76faba94-f9e5-42d7-981e-0cbbbfd4bc21": "frozen",
+"a0ecf291-582c-4c42-933f-0b9ed4ce885c": "frozen",
 "a23d8461-9d7c-4e11-a392-777ef35b48ba": "no picture",
 "a6b2c1c8-1124-4dec-aa22-c8d87f6835ec": "no picture",
 "a7611e0c-1028-4975-b94b-14e75ec0b217": "no picture",
+"aacb43bf-ed37-44c6-a2fe-8449a7851306": "frozen",
 "c75333e2-1a9f-465d-8885-39b9c01e6fb4": "frozen",
 "f8dec92a-babd-4547-99d1-3808ee61ce79": "frozen"
 }
